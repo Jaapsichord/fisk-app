@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=32</script>
+<script>window.FISK_VERSION=33</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -361,6 +361,10 @@ ul{list-style:none;margin:0;padding:0}
   <div class="band" id="hres" hidden><div class="wrap card">
     <div class="h"><h2 id="hrestitle">Results</h2><span class="mutep" id="hrescount"></span></div>
     <ul id="htx"></ul>
+  </div></div>
+  <div class="band"><div class="wrap card">
+    <div class="h"><h2>Regular payments</h2><button class="link" id="hregadd" type="button">+ Add</button></div>
+    <div class="reglist" id="hreglist" style="padding-bottom:0"></div>
   </div></div>
   <div class="band"><div class="wrap card">
     <div class="h"><h2 id="ptitle">Payees and payers</h2></div>
@@ -1249,6 +1253,7 @@ function renderHistory(){
   const ps=parties();
   $('#parties').innerHTML=ps.slice(0,200).map(p=>`<option value="${esc(p.name)}">`).join('');
   if(curView!=='history')return;
+  try{renderRegulars()}catch(e){console.warn(e)}
   $('#hmain').hidden=!!party;$('#pdetail').hidden=!party;
   if(party){
     const list=txs.filter(t=>pkey(partyOf(t))===party).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0));
@@ -2679,8 +2684,9 @@ function renderRegulars(){
     const sub=[when,u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
     return `<div class="reg${u.paid?' done':''}"><div class="t"><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':'Paid'}</button></div>`};
   const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join('');
-  $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')
+  const html=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')
     ||'<p class="regempty">Nothing here yet. Add the bills and income you get every month, then log them with one tap. Fisk also adds payments it sees repeating.</p>';
+  $('#reglist').innerHTML=html;$('#hreglist').innerHTML=readOnly?html.replace(/<button[^>]*data-reg[^>]*>[^<]*<\/button>/g,''):html;$('#hregadd').hidden=readOnly;
 }
 function regKind(){return (document.querySelector('input[name=rgk]:checked')||{}).value||'out'}
 function regFormOpen(on){
@@ -2704,17 +2710,19 @@ $('#rgsave').onclick=()=>{
   toast(`Added ${name}`);
 };
 $('#reghint').onclick=()=>{const st=$('#reghint').closest('.step');st.scrollTo({top:$('#reghint').offsetTop-8,behavior:calm()?'auto':'smooth'})};
-$('#reglist').addEventListener('click',async e=>{
-  const b=e.target.closest('[data-reg]');if(!b)return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
+async function logReg(e){
+  const b=e.target.closest('[data-reg]');if(!b)return;const inSheet=!!b.closest('#reglist');const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
   b.disabled=true;const cur=todayStr().slice(0,7);
   const t={date:todayStr(),desc:u.name,party:u.name,pence:u.pence,kind:u.kind,cat:u.kind==='in'?'income':(u.cat||''),account:u.account||ACCTS[0],by:me,at:Date.now()};
   try{
     await addTx(t);
     let bl=null;if(u.manual&&u.id){bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){bl.paid=cur;savePlans()}}
-    closeSheet();
-    toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.paid=null;savePlans()}});
+    if(inSheet)closeSheet();else renderRegulars();
+    toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.paid=null;savePlans()}try{renderRegulars()}catch(e){}});
   }catch(err){fail(err);b.disabled=false}
-});
+}
+$('#reglist').addEventListener('click',logReg);$('#hreglist').addEventListener('click',logReg);
+$('#hregadd').onclick=()=>{openSheet();setTimeout(()=>regFormOpen(true),420)};
 
 route();
 /* tell the Android app the page started fine (lets it roll back a broken update) */
