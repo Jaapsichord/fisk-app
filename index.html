@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=6</script>
+<script>window.FISK_VERSION=7</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -485,6 +485,8 @@ ul{list-style:none;margin:0;padding:0}
 .fmenu button[aria-selected=true]{background:var(--track);color:var(--teal);font-weight:600}
 .fmenu button[aria-selected=true]::after{content:'';flex:none;width:12px;height:6px;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg)}
 
+/* receipt: raw text the reader saw, for checking */
+.rawocr{margin-top:8px;font-size:13px}.rawocr summary{color:var(--teal);font-weight:600;cursor:pointer}.rawocr pre{white-space:pre-wrap;font-size:12px;background:var(--field);border-radius:12px;padding:10px;max-height:240px;overflow:auto;user-select:text}
 /* overview: first three budgets, the rest tucked away */
 .catmore{display:grid;grid-template-rows:0fr;transition:grid-template-rows .42s cubic-bezier(.3,.8,.25,1),opacity .3s;opacity:0}
 .catmore>div{overflow:hidden;min-height:0}
@@ -1432,6 +1434,8 @@ $('#read').onclick=async()=>{
       const r=await readReceiptLocal(rfile,t=>{$('#think').textContent=t});
       showRead({store:r.store,date:r.date,total:r.total==null?null:r.total/100,items:r.items.map(i=>({name:i.name,price:i.pence/100}))});
       if(!r.items.length)$('#think').textContent="Couldn't pick out any items. Add them below, or try a sharper, flatter photo.";
+      const raw=document.createElement('details');raw.className='rawocr';raw.innerHTML='<summary>Show what Fisk read</summary><pre></pre>';raw.querySelector('pre').textContent=lastOcrText||'(nothing)';
+      $('#think').appendChild(raw);
     }catch(e){
       console.warn(e);
       $('#think').textContent=e&&e.message==='load'?"Couldn't load the receipt reader. It needs signal the first time you use it.":"Couldn't read that receipt. Try a sharper, flatter photo.";
@@ -1844,8 +1848,10 @@ async function readReceiptLocal(f,onStep){
   onStep('Tidying the photo…');
   const img=await prepPhoto(f);
   const {data}=await w.recognize(img);
+  lastOcrText=data.text||'';
   return parseReceipt(data.text);
 }
+let lastOcrText='';
 
 /* ---------- connect ---------- */
 const HOUSEI='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>';
