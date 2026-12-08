@@ -4,12 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=25</script>
-<style>
-/* installed app: pick up exactly where the phone's own launch screen leaves off */
-@media (display-mode: standalone){html .lgsvg{width:200px;margin-top:-24px}html .splash.play .lgsvg{animation:none}html .lgsvg .lr{transform:none}html .splash.play .lr{animation:lgLift .8s cubic-bezier(.3,.8,.25,1) both;animation-delay:calc(.1s + var(--i) * .08s)}}
-@keyframes lgLift{0%,100%{transform:none}45%{transform:translateY(-14px)}}
-</style>
+<script>window.FISK_VERSION=26</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -2662,7 +2657,7 @@ function playSplash(){
     else leave();
   };
   // installed app: the phone has just shown the logo, so keep this short
-  const quick=matchMedia('(display-mode: standalone)').matches;
+  const quick=false;
   spT.push(setTimeout(()=>{sp.classList.add('waiting');busyUI()},quick?700:1300)); // show the spinner only if still busy once the logo is up
   spT.push(setTimeout(check,quick?1500:2450));
 }
