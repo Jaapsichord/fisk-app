@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=17</script>
+<script>window.FISK_VERSION=18</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -1809,13 +1809,15 @@ function SheetStore(ssid){
       if(queue.length)await flush();
       await listTabs();
       const ms=tabs.filter(t=>keyOf(t.title));
-      const ranges=["'_fisk'!A1:B200"].concat(ms.map(t=>qa(t.title)+'!A2:K'));
+      if(!upgraded)await upgradeSheet().catch(e=>console.warn('Fisk sheet upgrade',e));
+      const ranges=["'_fisk'!A1:B200","'Budgets'!A2:D300","'Accounts'!A2:B60"].concat(ms.map(t=>qa(t.title)+'!A2:K'));
       const r=await GS.api(SHAPI+'/'+ssid+'/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING&'+ranges.map(x=>'ranges='+encodeURIComponent(x)).join('&'));
       const vr=r.valueRanges||[];
       const nm={};(vr[0].values||[]).forEach(x=>{if(x&&x[0]){try{nm[x[0]]=JSON.parse(x[1])}catch(e){}}});
+      const edits=sheetEdits(nm,vr[1].values||[],vr[2].values||[]);
       meta=nm;
       const nt={},fixes=[];
-      ms.forEach((tab,i)=>{(vr[i+1].values||[]).forEach((row,j)=>{
+      ms.forEach((tab,i)=>{(vr[i+3].values||[]).forEach((row,j)=>{
         const t=rowToTx(row);if(!t)return;
         let id=String(row[9]||'').trim();
         if(!id||nt[id]){id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);fixes.push({range:qa(tab.title)+'!J'+(j+2),values:[[id]]})}
@@ -1824,7 +1826,58 @@ function SheetStore(ssid){
       if(fixes.length)await GS.api(SHAPI+'/'+ssid+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:fixes})}).catch(e=>console.warn(e));
       queue.forEach(op=>{if(op.t==='del')delete nt[op.id];else if(op.t==='tx'&&op.v)nt[op.id]=op.v;else if(op.t==='meta')meta[op.k]=op.v});
       txMap=nt;hasFresh=true;persist();emit(!statusSent);statusSent=true;
+      // budgets or accounts changed in the sheet: save them as the household's settings
+      edits.forEach(([k,v])=>{queue.push({t:'meta',k,v});saveQ()});
+      if(edits.length)setTimeout(()=>flush().catch(e=>console.warn(e)),0);
     }finally{busy=false}
+  }
+  /* compare the Budgets and Accounts tabs with what Fisk last wrote; if someone edited them, use the sheet */
+  function sheetEdits(nm,bVals,aVals){
+    const out=[],pending=k=>queue.some(op=>op.t==='meta'&&op.k===k);
+    const str=v=>String(v==null?'':v).trim();
+    const pence=v=>{const n=parseFloat(String(v==null?'':v).replace(/[£,\s]/g,''));return isFinite(n)?Math.max(0,Math.round(n*100)):0};
+    const hhm=nm.household;
+    // accounts
+    const aRows=aVals.filter(r=>r&&str(r[0]));
+    if(hhm&&aRows.length&&!pending('household')){
+      const accs=[...new Set(aRows.map(r=>str(r[0])))],sv=(aRows.find(r=>/^y/i.test(str(r[1])))||[])[0];
+      const savings=sv?str(sv):'';
+      if(accs.join('|')!==(hhm.accounts||[]).join('|')||savings!==(hhm.savings||'')){
+        nm.household={...hhm,accounts:accs,savings};out.push(['household',nm.household]);
+      }
+    }
+    // budgets
+    const cur=nm.budget||{cats:[]},bRows=bVals.filter(r=>r&&str(r[0]));
+    const accList=(nm.household&&nm.household.accounts)||ACCTS;
+    if(bRows.length&&!pending('budget')){
+      const fromSheet=bRows.map(r=>({name:str(r[0]).slice(0,40),limit:pence(r[1]),account:str(r[2])||accList[0]||'',roll:/^y/i.test(str(r[3]))}));
+      const sig=c=>[String(c.name).toLowerCase(),c.limit||0,c.account,!!c.roll].join('|');
+      if(fromSheet.map(sig).join('~')!==(cur.cats||[]).map(sig).join('~')){
+        const used=new Set();
+        const cats2=fromSheet.map((c,k)=>{const old=(cur.cats||[]).find(o=>!used.has(o.id)&&String(o.name).toLowerCase()===c.name.toLowerCase());const id=old?old.id:'b'+Date.now().toString(36)+k;used.add(id);return {id,...c}});
+        nm.budget={...cur,cats:cats2,start:cur.start||todayStr().slice(0,7)};out.push(['budget',nm.budget]);
+      }
+    }
+    return out;
+  }
+  /* once per sheet: let people edit Budgets and Accounts, with tidy dropdowns */
+  let upgraded=false;
+  async function upgradeSheet(){
+    const key='fisk.upg2.'+ssid;try{if(localStorage.getItem(key)){upgraded=true;return}}catch(e){}
+    const g=await GS.api(SHAPI+'/'+ssid+'?fields=sheets(properties(sheetId,title),protectedRanges(protectedRangeId,range))');
+    const sh=t=>(g.sheets||[]).find(x=>x.properties.title===t);
+    const B=sh('Budgets'),A=sh('Accounts');if(!B||!A)return;
+    const req=[];
+    [B,A].forEach(x=>(x.protectedRanges||[]).forEach(pr=>req.push({deleteProtectedRange:{protectedRangeId:pr.protectedRangeId}})));
+    const col=(sid,c1,c2)=>({sheetId:sid,startRowIndex:1,startColumnIndex:c1,endColumnIndex:c2});
+    req.push({setDataValidation:{range:col(B.properties.sheetId,2,3),rule:{condition:{type:'ONE_OF_RANGE',values:[{userEnteredValue:"='Accounts'!$A$2:$A"}]},showCustomUi:true,strict:false}}});
+    req.push({setDataValidation:{range:col(B.properties.sheetId,3,4),rule:{condition:{type:'ONE_OF_LIST',values:[{userEnteredValue:'Yes'},{userEnteredValue:'No'}]},showCustomUi:true,strict:false}}});
+    req.push({setDataValidation:{range:col(A.properties.sheetId,1,2),rule:{condition:{type:'ONE_OF_LIST',values:[{userEnteredValue:'Yes'}]},showCustomUi:true,strict:false}}});
+    req.push({repeatCell:{range:col(B.properties.sheetId,1,2),cell:{userEnteredFormat:{numberFormat:{type:'CURRENCY',pattern:'£#,##0.00'}}},fields:'userEnteredFormat.numberFormat'}});
+    req.push({updateSheetProperties:{properties:{sheetId:B.properties.sheetId,gridProperties:{frozenRowCount:1}},fields:'gridProperties.frozenRowCount'}});
+    req.push({updateSheetProperties:{properties:{sheetId:A.properties.sheetId,gridProperties:{frozenRowCount:1}},fields:'gridProperties.frozenRowCount'}});
+    await GS.api(SHAPI+'/'+ssid+':batchUpdate',{method:'POST',body:JSON.stringify({requests:req})});
+    upgraded=true;try{localStorage.setItem(key,'1')}catch(e){}
   }
   let statusSent=false,errs=0;
   async function loop(){
@@ -1882,7 +1935,7 @@ async function createHouseholdSheet(name,invites,step,parent,newName){
   const bold=t=>({repeatCell:{range:{sheetId:sid(t),startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}});
   await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:monthTabRequests(sid(tabOf(k)))})});
   step(3);
-  await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:['Budgets','Accounts','Household','_fisk'].map(t=>({addProtectedRange:{protectedRange:{range:{sheetId:sid(t)},warningOnly:true,description:'Managed by Fisk. Change this in the app so nothing breaks.'}}})).concat(['Budgets','Accounts'].map(bold))})});
+  await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:['Household','_fisk'].map(t=>({addProtectedRange:{protectedRange:{range:{sheetId:sid(t)},warningOnly:true,description:'Managed by Fisk. Change this in the app so nothing breaks.'}}})).concat(['Budgets','Accounts'].map(bold))})});
   return {id,folder:where+' / Fisk'};
 }
 
@@ -2190,7 +2243,7 @@ function suRender(dir){
     label=su.inv.length?`Invite ${su.inv.length} and finish`:'Finish without inviting';
   }else if(step==='make'){
     const na=su.accts.filter(a=>a.n.trim()).length,nb=su.buds.filter(b=>b.n.trim()).length;
-    const items=[`Making a Fisk folder in ${GS&&!su.demo?['My Drive'].concat(su.parent?[su.parent.name]:[]).concat(su.newName&&su.newName.trim()?[su.newName.trim()]:[]).join(' / '):su.path.join(' / ')}`,`Creating the sheet “Fisk – ${su.name.trim()}”`,`Adding the ${mon} tab for entries`,'Locking the Budgets, Accounts and Household tabs',`Saving ${na} account${na>1?'s':''}${nb?` and ${nb} budget${nb>1?'s':''}`:''}`];
+    const items=[`Making a Fisk folder in ${GS&&!su.demo?['My Drive'].concat(su.parent?[su.parent.name]:[]).concat(su.newName&&su.newName.trim()?[su.newName.trim()]:[]).join(' / '):su.path.join(' / ')}`,`Creating the sheet “Fisk – ${su.name.trim()}”`,`Adding the ${mon} tab for entries`,'Setting up the Budgets, Accounts and Household tabs',`Saving ${na} account${na>1?'s':''}${nb?` and ${nb} budget${nb>1?'s':''}`:''}`];
     if(su.inv.length)items.push(`Sharing with ${su.inv.length} ${su.inv.length>1?'people':'person'}`);
     h=`<h1 id="sutitle">Setting up Fisk</h1><p class="lead" id="mklead">This only takes a moment.</p><ul class="mk">${items.map(t=>`<li><i></i><span>${esc(t)}</span></li>`).join('')}</ul>`;
     go.hidden=true;label='Open Fisk';
@@ -2355,8 +2408,8 @@ function renderHousehold(){
   $('#hhaccts').innerHTML=ACCTS.map(a=>`<div class="hrow"><div class="t"><b>${esc(a)}</b>${a===SAVE?'<span class="tag">Savings</span>':''}<small class="mutep" style="display:block;font-size:13px">${inUse(a)?'In use':'Not used yet'}</small></div>${readOnly?'':`${a!==SAVE?`<button class="ghost" type="button" data-sv="${esc(a)}">Make savings</button>`:''}${!inUse(a)&&ACCTS.length>1?`<button class="x" type="button" data-rma="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}`}</div>`).join('');
   const mon=new Date().toLocaleDateString('en-GB',{month:'short',year:'numeric'}),prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return d.toLocaleDateString('en-GB',{month:'short',year:'numeric'})})();
   $('#hhsheet').innerHTML=(hh.folder?`<div class="dest" style="margin-top:10px"><span style="color:var(--teal)">${SHEETI}</span><div><b>${esc(hh.sheet||'Fisk sheet')}</b><span>${esc(hh.folder)}</span></div></div>`:`<p class="mutep" style="margin:6px 0 0;font-size:14px">Not linked to a Google Sheet yet. That comes once you connect your Google account.</p>`)+(GS&&store&&store.url?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ghost" type="button" id="hhopen">Open in Google Sheets</button><button class="ghost" type="button" id="hhsync">Sync now</button><button class="ghost" type="button" id="hhleave">${leaveArm?'Tap to confirm':'Unlink this phone'}</button></div>`:'')+
-    `<p class="mutep" style="margin:16px 0 0;font-size:14px">One tab per month, open for typing in entries. Everything else is locked so it can't be broken by accident.</p>
-    <div class="tabsl"><span class="open">${esc(mon)}</span><span class="open">${esc(prev)}</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Budgets</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Accounts</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Household</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Summary</span></div>`;
+    `<p class="mutep" style="margin:16px 0 0;font-size:14px">One tab per month for entries. You can also add or change budgets and accounts in the sheet, and Fisk picks them up. The Household tab is managed by Fisk.</p>
+    <div class="tabsl"><span class="open">${esc(mon)}</span><span class="open">${esc(prev)}</span><span class="open">Budgets</span><span class="open">Accounts</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Household</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Summary</span></div>`;
 }
 let leaveArm=false;
 $('#hhsheet').addEventListener('click',e=>{
