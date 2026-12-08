@@ -2100,7 +2100,7 @@ $('#cats').addEventListener('click',e=>{
 });
 route();
 /* tell the Android app the page started fine (lets it roll back a broken update) */
-try{if(window.FiskAndroid&&FiskAndroid.ready){FiskAndroid.ready();const v=FiskAndroid.appVersion&&FiskAndroid.appVersion();if(v)$('#appver').textContent='Fisk version '+v}}catch(e){}
+try{if(window.FiskAndroid&&FiskAndroid.ready){FiskAndroid.ready();const v=FiskAndroid.appVersion&&FiskAndroid.appVersion();if(v){$('#appver').textContent='Fisk version '+v;let seen=0;try{seen=+localStorage.getItem('fisk.seenVersion')||0;localStorage.setItem('fisk.seenVersion',v)}catch(e){}if(seen&&v>seen)setTimeout(()=>toast('Fisk updated to version '+v),3200)}}}catch(e){}
 /* opening animation */
 let spT=[];
 /* in the Android app: white status bar icons over the green intro, dark ones over the app */
