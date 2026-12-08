@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=10</script>
+<script>window.FISK_VERSION=12</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -1404,7 +1404,7 @@ function guessBudget(name,store){
   const cnt={};txs.forEach(t=>{if(nk(t.store||t.party)===sk&&t.cat)cnt[t.cat]=(cnt[t.cat]||0)+1});
   const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
   if(best&&cats.some(c=>c.id===best[0]))return best[0];
-  return catByName('groceries')||(cats[0]?cats[0].id:'');
+  return catByName('groceries')||catByName('food')||catByName('supermarket')||catByName('shopping')||(cats[0]?cats[0].id:'');
 }
 let learnChain=Promise.resolve();
 function learnFrom(shop,items){
@@ -1437,6 +1437,7 @@ $('#read').onclick=async()=>{
       const r=await readReceiptLocal(rfile,t=>{$('#think').textContent=t});
       showRead({store:r.store,date:r.date,total:r.total==null?null:r.total/100,items:settleReceipt(r).map(i=>({name:i.name,price:i.pence/100,share:i.share,missing:i.missing}))});
       if(!r.items.length)$('#think').textContent="Couldn't pick out any items. Add them below, or try a sharper, flatter photo.";
+      else if(r.blurry)$('#think').textContent+=' The photo was a bit blurry, so check the lines carefully.';
       const raw=document.createElement('details');raw.className='rawocr';raw.innerHTML='<summary>Show what Fisk read</summary><pre></pre>';raw.querySelector('pre').textContent=lastOcrText||'(nothing)';
       $('#think').appendChild(raw);
     }catch(e){
@@ -1492,7 +1493,7 @@ function renderReview(force){
   const ck=$('#check');
   if(rtotal==null){ck.className='mutep';ck.textContent=`Lines add up to ${fmt(sum)}. Couldn't read the receipt total to check.`}
   else if(Math.abs(rtotal-sum)<=1){ck.className='ok';ck.textContent=`Adds up: ${fmt(sum)} matches the receipt.`}
-  else{ck.className='warn';ck.textContent=`Lines add up to ${fmt(sum)} but the receipt says ${fmt(rtotal)}. Worth a quick check.`}
+  else{ck.className='warn';ck.innerHTML=`Lines add up to ${fmt(sum)} but the receipt says ${fmt(rtotal)}. `+(rtotal>sum?`A line may have been missed. <button type="button" class="link" id="addgap">Add a line for ${fmt(rtotal-sum)}</button>`:'Check the prices above.')}
   $('#logit').disabled=readOnly||!ritems.length;
 }
 $('#items').addEventListener('change',e=>{
@@ -1503,6 +1504,8 @@ $('#items').addEventListener('change',e=>{
   renderReview();
 });
 $('#items').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;ritems.splice(+b.closest('.irow').dataset.i,1);renderReview(true)});
+$('#check').addEventListener('click',e=>{if(!e.target.closest('#addgap'))return;const sum=ritems.reduce((a,it)=>a+it.pence,0);if(rtotal==null||rtotal<=sum)return;
+  ritems.push({name:'Item',pence:rtotal-sum,cat:guessBudget('',$('#rstore').value)});renderReview(true);const l=$('#items').lastElementChild;l&&l.querySelector('input').select()});
 $('#addline').onclick=()=>{ritems.push({name:'Item',pence:0,cat:cats[0]?cats[0].id:''});renderReview(true);const l=$('#items').lastElementChild;l&&l.querySelector('input').select()};
 $('#discard').onclick=()=>{ritems=[];rfile=null;$('#review').hidden=true;$('#shot').hidden=true;file.value=''};
 $('#review').addEventListener('submit',async e=>{
@@ -1787,7 +1790,7 @@ const DISC=/\b(clubcard price|nectar price|saving|discount|offer|promo|multibuy|
 function fixNum(s){return String(s).replace(/[Oo]/g,'0').replace(/[lI|]/g,'1').replace(/[Ss](?=\d|$)/g,'5').replace(/,/g,'.').replace(/\s/g,'')}
 function priceAtEnd(line){
   // a price at the end of the line, maybe with £, a minus sign and a VAT letter after it
-  const m=/(-?)\s*£?\s*(-?)([0-9OolISs]{1,4}\s?[.,]\s?[0-9OolIS]{2})\s*(-)?\s*([A-Z*]{0,2})\s*$/.exec(line);
+  const m=/(-?)\s*£?\s*(-?)([0-9OolISs]{1,4}\s?[.,]\s?[0-9OolIS]{2})\d?\s*(-)?\s*([A-Z*]{0,2})\s*$/.exec(line);
   if(!m)return null;
   const v=parseFloat(fixNum(m[3]));if(!isFinite(v))return null;
   const neg=!!(m[1]||m[2]||m[4]);
@@ -1870,7 +1873,7 @@ async function getOcr(progress){
 }
 let ocrProgress=null;
 /* tidy the photo first: upright, a sensible size, grey and punchy */
-async function prepPhoto(f){
+async function prepPhoto(f,bw){
   const bmp=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(f));
   const max=1800,sc=Math.min(1,max/Math.max(bmp.width,bmp.height));
   const w=Math.round(bmp.width*sc),h=Math.round(bmp.height*sc);
@@ -1884,7 +1887,7 @@ async function prepPhoto(f){
   let [x0,x1]=cut(colM),[y0,y1]=cut(rowM);
   if(x1-x0<w*.3){x0=0;x1=w-1}if(y1-y0<h*.3){y0=0;y1=h-1}
   x0=Math.max(0,x0-4);y0=Math.max(0,y0-4);x1=Math.min(w-1,x1+4);y1=Math.min(h-1,y1+4);
-  const cw=x1-x0+1,ch=y1-y0+1,up=cw<1000?Math.min(3,1400/cw):1;
+  const cw=x1-x0+1,ch=y1-y0+1,up=(cw<1000?Math.min(3,1400/cw):1)*(bw==='big'?1.5:1);
   const o=document.createElement('canvas');o.width=Math.round(cw*up);o.height=Math.round(ch*up);
   const ox=o.getContext('2d',{willReadFrequently:true});ox.imageSmoothingQuality='high';
   ox.filter='grayscale(1) contrast(1.25)';
@@ -1892,31 +1895,66 @@ async function prepPhoto(f){
   try{const sw=Math.min(400,o.width),sh=Math.min(400,o.height),sx=(o.width-sw)>>1,sy=(o.height-sh)>>1,q=ox.getImageData(sx,sy,sw,sh).data;let n=0,m=0,m2=0;
     for(let y=1;y<sh-1;y++)for(let xx=1;xx<sw-1;xx++){const k=(y*sw+xx)*4;const v=4*q[k]-q[k-4]-q[k+4]-q[k-sw*4]-q[k+sw*4];m+=v;m2+=v*v;n++}
     const varL=m2/n-(m/n)*(m/n);o._blurry=varL<120}catch(e){}
+  if(bw===true){
+    // black and white using a local threshold, so shadows and fading don't wipe out lines
+    const W=o.width,H=o.height,im=ox.getImageData(0,0,W,H),d=im.data,I=new Float64Array((W+1)*(H+1));
+    for(let y=0;y<H;y++){let row=0;for(let x2=0;x2<W;x2++){row+=d[(y*W+x2)*4];I[(y+1)*(W+1)+x2+1]=I[y*(W+1)+x2+1]+row}}
+    const r=Math.max(8,Math.round(W/40));
+    for(let y=0;y<H;y++)for(let x2=0;x2<W;x2++){
+      const a=Math.max(0,x2-r),b=Math.min(W,x2+r+1),c2=Math.max(0,y-r),e=Math.min(H,y+r+1);
+      const sum=I[e*(W+1)+b]-I[c2*(W+1)+b]-I[e*(W+1)+a]+I[c2*(W+1)+a],mean=sum/((b-a)*(e-c2));
+      const k=(y*W+x2)*4,v=d[k]<mean*.88?0:255;d[k]=d[k+1]=d[k+2]=v}
+    ox.putImageData(im,0,0);
+  }
   return o;
 }
 const sumP=a=>a.reduce((t,x)=>t+x.pence,0);
 const gap=r=>r.total==null?Infinity:Math.abs(r.total-sumP(r.items)-(r.extras||[]).reduce((t,x)=>t+x.pence,0));
+const nameKey=n=>String(n).toLowerCase().replace(/[^a-z]/g,'');
+function sameItem(a,b){
+  if(a.pence!==b.pence)return false;
+  const x=nameKey(a.name),y=nameKey(b.name);if(!x||!y)return true;
+  if(x.includes(y)||y.includes(x))return true;
+  const g=s=>{const o=new Set();for(let i=0;i<s.length-2;i++)o.add(s.slice(i,i+3));return o};
+  const A=g(x),B=g(y);let n=0;A.forEach(t=>{if(B.has(t))n++});
+  return n/Math.max(1,Math.min(A.size,B.size))>=.4;
+}
+/* add lines another read found that this one missed, without going over the total */
+function mergeReads(a,b){
+  if(a.total==null&&b.total!=null)a.total=b.total;
+  if(a.total==null)return a;
+  const used=new Set();
+  b.items.forEach((it,bi)=>{
+    const hit=a.items.find(x=>!used.has(x)&&sameItem(x,it));
+    if(hit){used.add(hit);return}
+    if(sumP(a.items)+it.pence<=a.total+2){
+      // keep receipt order: put it after the line that came before it in the other read
+      const prev=b.items[bi-1],at=prev?a.items.findIndex(x=>sameItem(x,prev)):-1;
+      const add={...it};a.items.splice(at+1,0,add);used.add(add);
+    }
+  });
+  if(!a.store&&b.store)a.store=b.store;if(!a.date&&b.date)a.date=b.date;
+  (b.extras||[]).forEach(e=>{if(!(a.extras||[]).some(x=>x.pence===e.pence))(a.extras=a.extras||[]).push(e)});
+  return a;
+}
 async function readReceiptLocal(f,onStep){
-  ocrProgress=m=>{if(m.status==='recognizing text')onStep('Reading the receipt… '+Math.round((m.progress||0)*100)+'%');else if(/load|initializ/i.test(m.status))onStep('Getting the reader ready (first time only)…')};
+  ocrProgress=m=>{if(m.status==='recognizing text')onStep(stepMsg+' '+Math.round((m.progress||0)*100)+'%');else if(/load|initializ/i.test(m.status))onStep('Getting the reader ready (first time only)…')};
+  let stepMsg='Reading the receipt…';
   onStep('Getting the reader ready…');
   const w=await getOcr();
   onStep('Tidying the photo…');
   const img=await prepPhoto(f);
-  if(img._blurry)onStep('The photo looks a little blurry, reading anyway…');
-  await w.setParameters({tessedit_pageseg_mode:'6'});
-  let {data}=await w.recognize(img);
-  lastOcrText=data.text||'';
-  let best=parseReceipt(data.text);
-  // lines missing? read again a different way and keep whichever adds up better
-  if(best.total==null||Math.min(gap(best),Math.abs(best.total-sumP(best.items)))>2){
-    onStep('Double-checking for missed lines…');
-    await w.setParameters({tessedit_pageseg_mode:'4'});
-    const r2=(await w.recognize(prepPhoto.sharpen?prepPhoto.sharpen(img):img)).data;
-    const b2=parseReceipt(r2.text);
-    const score=r=>(r.total==null?1e6:Math.min(gap(r),Math.abs(r.total-sumP(r.items))))-r.items.length;
-    if(score(b2)<score(best)){best=b2;lastOcrText=r2.text||''}
-    await w.setParameters({tessedit_pageseg_mode:'6'});
+  const run=async(im,psm,msg)=>{stepMsg=msg;await w.setParameters({tessedit_pageseg_mode:psm});const t=(await w.recognize(im)).data.text||'';lastOcrText+=(lastOcrText?'\n\n----- another read -----\n':'')+t;return parseReceipt(t)};
+  lastOcrText='';
+  let best=await run(img,'6','Reading the receipt…');
+  const short=r=>r.total==null||Math.abs(r.total-sumP(r.items)-sumP(r.extras||[]))>2&&Math.abs(r.total-sumP(r.items))>2;
+  if(short(best)){
+    const bw=await prepPhoto(f,true);
+    best=mergeReads(best,await run(bw,'6','Checking for missed lines…'));
+    if(short(best))best=mergeReads(best,await run(await prepPhoto(f,'big'),'6','Checking once more…'));
   }
+  await w.setParameters({tessedit_pageseg_mode:'6'});
+  if(img._blurry)best.blurry=true;
   return best;
 }
 /* make the lines add up to what was actually paid: add tax and charges, and flag anything unread */
@@ -1932,8 +1970,6 @@ function settleReceipt(r){
       if(!use){const notax=ex.filter(e=>e.kind!=='tax');if(notax.length&&Math.abs(r.total-s0-sumP(notax))<=2)use=notax}
       (use||[]).forEach(e=>items.push({name:e.name,pence:e.pence,share:e.kind==='tax',extra:true}));
     }
-    const left=r.total-sumP(items);
-    if(left>2)items.push({name:'Not picked up, check the receipt',pence:left,missing:true});
   }
   return items;
 }
