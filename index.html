@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=9</script>
+<script>window.FISK_VERSION=10</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -487,6 +487,8 @@ ul{list-style:none;margin:0;padding:0}
 
 /* receipt: raw text the reader saw, for checking */
 .rawocr{margin-top:8px;font-size:13px}.rawocr summary{color:var(--teal);font-weight:600;cursor:pointer}.rawocr pre{white-space:pre-wrap;font-size:12px;background:var(--field);border-radius:12px;padding:10px;max-height:240px;overflow:auto;user-select:text}
+/* receipt: line Fisk couldn't read */
+.irow.miss .in{border-color:var(--claret);color:var(--claret)}
 /* overview: first three budgets, the rest tucked away */
 .catmore{display:grid;grid-template-rows:0fr;transition:grid-template-rows .42s cubic-bezier(.3,.8,.25,1),opacity .3s;opacity:0}
 .catmore>div{overflow:hidden;min-height:0}
@@ -1433,7 +1435,7 @@ $('#read').onclick=async()=>{
     $('#read').disabled=true;
     try{
       const r=await readReceiptLocal(rfile,t=>{$('#think').textContent=t});
-      showRead({store:r.store,date:r.date,total:r.total==null?null:r.total/100,items:r.items.map(i=>({name:i.name,price:i.pence/100}))});
+      showRead({store:r.store,date:r.date,total:r.total==null?null:r.total/100,items:settleReceipt(r).map(i=>({name:i.name,price:i.pence/100,share:i.share,missing:i.missing}))});
       if(!r.items.length)$('#think').textContent="Couldn't pick out any items. Add them below, or try a sharper, flatter photo.";
       const raw=document.createElement('details');raw.className='rawocr';raw.innerHTML='<summary>Show what Fisk read</summary><pre></pre>';raw.querySelector('pre').textContent=lastOcrText||'(nothing)';
       $('#think').appendChild(raw);
@@ -1455,8 +1457,22 @@ $('#read').onclick=async()=>{
     $('#think').textContent=c==='cancelled'?'Stopped.':c==='not_granted'||c==='sampling_disabled'?'Claude isn’t allowed on this page, so receipts can’t be read here.':c==='rate_limited'?'Claude is busy or you’ve hit a usage limit. Try again in a bit.':c==='image_rejected'?'That image couldn’t be used. Try a JPEG or PNG photo.':'Something went wrong reading it. Try again.';
   }finally{$('#read').disabled=false;$('#stop').hidden=true}
 };
+/* group the lines by budget; "split" lines (like tax) are shared out in proportion */
+function spread(list){
+  const g={},shared=[];
+  list.forEach(it=>{if(it.cat==='__share'){shared.push(it);return}(g[it.cat]=g[it.cat]||[]).push(it)});
+  const groups=Object.entries(g).map(([cat,its])=>({cat,its:its.slice(),p:its.reduce((a,i)=>a+i.pence,0)}));
+  const base=groups.reduce((a,x)=>a+Math.max(0,x.p),0);
+  shared.forEach(sh=>{
+    if(!groups.length){groups.push({cat:cats[0]?cats[0].id:'',its:[sh],p:sh.pence});return}
+    let given=0;const parts=groups.map(x=>{const exact=base>0?sh.pence*Math.max(0,x.p)/base:sh.pence/groups.length;const f=Math.floor(exact);given+=f;return {x,f,r:exact-f}});
+    parts.sort((a,b)=>b.r-a.r).forEach((pt,k)=>{if(k<sh.pence-given)pt.f++});
+    parts.forEach(pt=>{if(pt.f>0){pt.x.p+=pt.f;pt.x.its.push({name:sh.name+' (share)',pence:pt.f})}});
+  });
+  return groups;
+}
 function showRead(r){
-    const shopName=String(r.store||'');ritems=r.items.map(i=>{const name=String(i.name||'Item').slice(0,80);return {name,pence:Math.round((Number(i.price)||0)*100),cat:guessBudget(name,shopName)}});
+    const shopName=String(r.store||'');ritems=r.items.map(i=>{const name=String(i.name||'Item').slice(0,80);return {name,pence:Math.round((Number(i.price)||0)*100),cat:i.share?'__share':guessBudget(name,shopName),missing:!!i.missing}});
     rtotal=r.total==null||!isFinite(Number(r.total))?null:Math.round(Number(r.total)*100);
     $('#rstore').value=String(r.store||'').slice(0,60);
     $('#rdate').value=/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))?r.date:todayStr();
@@ -1468,9 +1484,9 @@ function renderReview(force){
   if($('#review').hidden)return;
   const box=$('#items');
   if(force||!box.contains(document.activeElement)){
-    box.innerHTML=ritems.map((it,i)=>`<div class="irow" data-i="${i}"><input class="in" data-f="name" value="${esc(it.name)}" aria-label="Item name"><select class="ibud" data-f="cat" aria-label="Budget for ${esc(it.name)}">${catOpts(it.cat)}</select><label class="money">£<input data-f="pence" inputmode="decimal" value="${(it.pence/100).toFixed(2)}" aria-label="Price of ${esc(it.name)}"></label><button type="button" class="x" data-rm aria-label="Remove ${esc(it.name)}">×</button></div>`).join('');
+    box.innerHTML=ritems.map((it,i)=>`<div class="irow${it.missing?' miss':''}" data-i="${i}"><input class="in" data-f="name" value="${esc(it.name)}" aria-label="Item name"><select class="ibud" data-f="cat" aria-label="Budget for ${esc(it.name)}">${catOpts(it.cat)}<option value="__share"${it.cat==='__share'?' selected':''}>Split across the others</option></select><label class="money">£<input data-f="pence" inputmode="decimal" value="${(it.pence/100).toFixed(2)}" aria-label="Price of ${esc(it.name)}"></label><button type="button" class="x" data-rm aria-label="Remove ${esc(it.name)}">×</button></div>`).join('');
   }
-  const g={};ritems.forEach(it=>{g[it.cat]=(g[it.cat]||0)+it.pence});
+  const g={};spread(ritems).forEach(x=>{g[x.cat]=x.p});
   const sum=ritems.reduce((a,it)=>a+it.pence,0);
   $('#split').innerHTML=Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><span>${esc(catName(k))}</span><span class="num">${fmt(v)}</span></div>`).join('');
   const ck=$('#check');
@@ -1492,8 +1508,7 @@ $('#discard').onclick=()=>{ritems=[];rfile=null;$('#review').hidden=true;$('#sho
 $('#review').addEventListener('submit',async e=>{
   e.preventDefault();
   const shop=$('#rstore').value.trim()||'Receipt',date=$('#rdate').value||todayStr(),account=$('#racct').value;
-  const g={};ritems.forEach(it=>{(g[it.cat]=g[it.cat]||[]).push(it)});
-  const groups=Object.entries(g).map(([cat,its])=>({cat,its,p:its.reduce((a,i)=>a+i.pence,0)})).filter(x=>x.p>0);
+  const groups=spread(ritems).filter(x=>x.p>0);
   if(!groups.length){toast('Nothing above £0 to log');return}
   const btn=$('#logit');btn.disabled=true;const at=Date.now();
   try{
@@ -1502,7 +1517,7 @@ $('#review').addEventListener('submit',async e=>{
       const desc=(shop+': '+nm.slice(0,3).join(', ')+(nm.length>3?` +${nm.length-3} more`:'')).slice(0,120);
       await addTx({date,desc,pence:x.p,kind:'out',cat:x.cat,account,by:me,at,store:shop,party:shop,items:x.its.map(i=>({name:i.name,pence:i.pence}))});
     }
-    learnFrom(shop,ritems);
+    learnFrom(shop,ritems.filter(i=>i.cat!=='__share'&&!i.missing));
     toast(`Logged ${shop} across ${groups.length} budget${groups.length>1?'s':''}`);
     $('#discard').click();month=date.slice(0,7);location.hash='overview';
   }catch(err){fail(err)}finally{btn.disabled=false}
@@ -1811,9 +1826,20 @@ function parseReceipt(text){
   lines.forEach((l,i)=>{if(/^(total|balance|amount due|to pay|grand total)\b/i.test(l)&&!/\b(sub ?-?total|savings|saved|points|vat)\b/i.test(l)){const p=priceAtEnd(l)||(lines[i+1]&&priceAtEnd(lines[i+1]));if(p&&p.pence>0)total=p.pence}});
   // items: lines ending in a price, above the total line
   const end=(()=>{const i=lines.findIndex(l=>/^(sub ?-?total|total|balance|amount due|to pay)\b/i.test(l));return i<0?lines.length:i})();
-  const items=[];
+  const items=[],extras=[];
+  // charges printed after the items (tax, service, delivery, bags…) and VAT summaries
+  for(let i=end;i<lines.length;i++){
+    const l=lines[i];if(/^(total|grand total|balance|amount due|to pay)\b/i.test(l)&&!/sub/i.test(l))break;
+    const p=priceAtEnd(l);if(!p||p.pence<=0)continue;
+    const nm=l.slice(0,p.start).trim();
+    if(/\b(tax|vat|gst)\b/i.test(nm))extras.push({name:'Tax',pence:p.pence,kind:'tax'});
+    else if(/\b(service|tip|gratuity|delivery|bag|carrier|deposit|fee|charge|surcharge)\b/i.test(nm))extras.push({name:nm.replace(/[^a-z0-9%.&' ]/gi,'').trim().toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,40)||'Charge',pence:p.pence,kind:'charge'});
+  }
   for(let i=0;i<end;i++){
-    const l=lines[i];const p=priceAtEnd(l);if(!p)continue;
+    let l=lines[i];let p=priceAtEnd(l);
+    // a name on one line with its price alone on the next
+    if(!p&&/[a-z]{3,}/i.test(l)&&lines[i+1]&&i+1<end){const q=priceAtEnd(lines[i+1]);if(q&&q.start<=2){l=l+' '+lines[i+1];p=priceAtEnd(l);i++}}
+    if(!p)continue;
     let name=l.slice(0,p.start).replace(/^[\s*#\-]+/,'').replace(/^\d+\s*[x@]\s*/i,'').replace(/\s*[£$]?\s*$/,'').replace(/\s{2,}/g,' ').trim();
     if(p.pence<0||DISC.test(name)){if(items.length&&!SKIP_ANY.test(name)){const last=items[items.length-1];last.pence=Math.max(0,last.pence-Math.abs(p.pence))}continue}
     if(SKIP_START.test(name)||SKIP_ANY.test(name))continue;
@@ -1824,7 +1850,7 @@ function parseReceipt(text){
     if(p.pence===0)continue;
     items.push({name,pence:p.pence});
   }
-  return {store,date,total,items};
+  return {store,date,total,items,extras};
 }
 
 let ocrWorker=null,ocrLoading=null;
@@ -1863,17 +1889,53 @@ async function prepPhoto(f){
   const ox=o.getContext('2d',{willReadFrequently:true});ox.imageSmoothingQuality='high';
   ox.filter='grayscale(1) contrast(1.25)';
   ox.drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);
+  try{const sw=Math.min(400,o.width),sh=Math.min(400,o.height),sx=(o.width-sw)>>1,sy=(o.height-sh)>>1,q=ox.getImageData(sx,sy,sw,sh).data;let n=0,m=0,m2=0;
+    for(let y=1;y<sh-1;y++)for(let xx=1;xx<sw-1;xx++){const k=(y*sw+xx)*4;const v=4*q[k]-q[k-4]-q[k+4]-q[k-sw*4]-q[k+sw*4];m+=v;m2+=v*v;n++}
+    const varL=m2/n-(m/n)*(m/n);o._blurry=varL<120}catch(e){}
   return o;
 }
+const sumP=a=>a.reduce((t,x)=>t+x.pence,0);
+const gap=r=>r.total==null?Infinity:Math.abs(r.total-sumP(r.items)-(r.extras||[]).reduce((t,x)=>t+x.pence,0));
 async function readReceiptLocal(f,onStep){
   ocrProgress=m=>{if(m.status==='recognizing text')onStep('Reading the receipt… '+Math.round((m.progress||0)*100)+'%');else if(/load|initializ/i.test(m.status))onStep('Getting the reader ready (first time only)…')};
   onStep('Getting the reader ready…');
   const w=await getOcr();
   onStep('Tidying the photo…');
   const img=await prepPhoto(f);
-  const {data}=await w.recognize(img);
+  if(img._blurry)onStep('The photo looks a little blurry, reading anyway…');
+  await w.setParameters({tessedit_pageseg_mode:'6'});
+  let {data}=await w.recognize(img);
   lastOcrText=data.text||'';
-  return parseReceipt(data.text);
+  let best=parseReceipt(data.text);
+  // lines missing? read again a different way and keep whichever adds up better
+  if(best.total==null||Math.min(gap(best),Math.abs(best.total-sumP(best.items)))>2){
+    onStep('Double-checking for missed lines…');
+    await w.setParameters({tessedit_pageseg_mode:'4'});
+    const r2=(await w.recognize(prepPhoto.sharpen?prepPhoto.sharpen(img):img)).data;
+    const b2=parseReceipt(r2.text);
+    const score=r=>(r.total==null?1e6:Math.min(gap(r),Math.abs(r.total-sumP(r.items))))-r.items.length;
+    if(score(b2)<score(best)){best=b2;lastOcrText=r2.text||''}
+    await w.setParameters({tessedit_pageseg_mode:'6'});
+  }
+  return best;
+}
+/* make the lines add up to what was actually paid: add tax and charges, and flag anything unread */
+function settleReceipt(r){
+  const items=r.items.map(x=>({...x}));const ex=r.extras||[];
+  if(r.total!=null){
+    const s0=sumP(items);
+    if(Math.abs(r.total-s0)>2){
+      // try the extras that make it add up: all of them, then each on its own
+      let use=null;
+      if(ex.length&&Math.abs(r.total-s0-sumP(ex))<=2)use=ex;
+      else for(const e of ex)if(Math.abs(r.total-s0-e.pence)<=2){use=[e];break}
+      if(!use){const notax=ex.filter(e=>e.kind!=='tax');if(notax.length&&Math.abs(r.total-s0-sumP(notax))<=2)use=notax}
+      (use||[]).forEach(e=>items.push({name:e.name,pence:e.pence,share:e.kind==='tax',extra:true}));
+    }
+    const left=r.total-sumP(items);
+    if(left>2)items.push({name:'Not picked up, check the receipt',pence:left,missing:true});
+  }
+  return items;
 }
 let lastOcrText='';
 
