@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=12</script>
+<script>window.FISK_VERSION=14</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -489,6 +489,15 @@ ul{list-style:none;margin:0;padding:0}
 .rawocr{margin-top:8px;font-size:13px}.rawocr summary{color:var(--teal);font-weight:600;cursor:pointer}.rawocr pre{white-space:pre-wrap;font-size:12px;background:var(--field);border-radius:12px;padding:10px;max-height:240px;overflow:auto;user-select:text}
 /* receipt: line Fisk couldn't read */
 .irow.miss .in{border-color:var(--claret);color:var(--claret)}
+/* reset */
+.dangerb{width:100%;min-height:50px;border:1.5px solid color-mix(in srgb,var(--claret) 45%,transparent);background:color-mix(in srgb,var(--claret) 8%,transparent);color:var(--claret);font-weight:600;border-radius:14px}
+.dangerb:disabled{opacity:.45}
+.rsbg{position:fixed;inset:0;z-index:41;background:rgba(10,20,15,.5);opacity:0;transition:opacity .25s}.rsbg.on{opacity:1}
+.rsdlg{position:fixed;left:50%;top:50%;z-index:42;width:min(92%,420px);background:var(--card);border-radius:24px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);transform:translate(-50%,-46%) scale(.96);opacity:0;transition:transform .3s cubic-bezier(.3,.8,.25,1),opacity .2s}
+.rsdlg.on{transform:translate(-50%,-50%);opacity:1}
+.rsdlg h2{margin:0 0 8px}.rsdlg ul{margin:8px 0 14px;padding-left:20px;list-style:disc;color:var(--mute);font-size:14px}.rsdlg li{margin:4px 0}
+.rsconf{display:grid;gap:6px;font-size:14px;color:var(--mute)}.rsconf input{text-transform:uppercase;letter-spacing:.1em}
+.rsbtns{display:flex;gap:10px;margin-top:16px}.rsbtns>*{flex:1;min-height:48px}
 /* overview: first three budgets, the rest tucked away */
 .catmore{display:grid;grid-template-rows:0fr;transition:grid-template-rows .42s cubic-bezier(.3,.8,.25,1),opacity .3s;opacity:0}
 .catmore>div{overflow:hidden;min-height:0}
@@ -578,6 +587,18 @@ ul{list-style:none;margin:0;padding:0}
   <h2>Google Sheet</h2>
   <div id="hhsheet"></div>
 </div></div>
+<div class="band" id="resetband"><div class="wrap card">
+  <h2>Reset Fisk</h2>
+  <p class="mutep" style="margin:6px 0 12px;font-size:14px">Removes your household from this phone and starts again from setup. Your Google Sheet is kept and renamed so nothing is lost.</p>
+  <button class="dangerb" type="button" id="resetopen">Delete account and reset</button>
+</div></div>
+<div class="rsbg" id="rsbg" hidden></div>
+<div class="rsdlg" id="rsdlg" role="alertdialog" aria-modal="true" aria-labelledby="rstitle" aria-describedby="rsbody" hidden>
+  <h2 id="rstitle">Reset Fisk?</h2>
+  <div id="rsbody"></div>
+  <label class="rsconf"><span>Type <b>RESET</b> to confirm</span><input id="rsword" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <div class="rsbtns"><button class="ghost" type="button" id="rsno">Cancel</button><button class="dangerb" type="button" id="rsyes" disabled>Reset Fisk</button></div>
+</div>
 <div id="updbox" hidden style="text-align:center;margin:10px 0 0">
   <p class="mutep" id="appver" style="font-size:13px;margin:0"></p>
   <p class="mutep" id="updst" style="font-size:12px;margin:2px 0 8px"></p>
@@ -1755,6 +1776,7 @@ function SheetStore(ssid){
     refresh:()=>loop(),
     id:ssid,
     url:'https://docs.google.com/spreadsheets/d/'+ssid+'/edit',
+    rename:async(name)=>GS.api(DRAPI+'/files/'+ssid+'?fields=id,name',{method:'PATCH',body:JSON.stringify({name})}),
     share:async(email)=>GS.api(DRAPI+'/files/'+ssid+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You have been invited to a Fisk household. Install Fisk, choose Join a household, and paste in the link to this sheet.'),{method:'POST',body:JSON.stringify({type:'user',role:'writer',emailAddress:email})}),
     unshare:async(email)=>{const r=await GS.api(DRAPI+'/files/'+ssid+'/permissions?fields=permissions(id,emailAddress,role)');const p=(r.permissions||[]).find(x=>String(x.emailAddress).toLowerCase()===String(email).toLowerCase());if(p)await GS.api(DRAPI+'/files/'+ssid+'/permissions/'+p.id,{method:'DELETE'})}
   };
@@ -2228,7 +2250,7 @@ function renderHousehold(){
   $('#hhinv').hidden=readOnly;$('#hhacct').hidden=readOnly;
   $('#hhaccts').innerHTML=ACCTS.map(a=>`<div class="hrow"><div class="t"><b>${esc(a)}</b>${a===SAVE?'<span class="tag">Savings</span>':''}<small class="mutep" style="display:block;font-size:13px">${inUse(a)?'In use':'Not used yet'}</small></div>${readOnly?'':`${a!==SAVE?`<button class="ghost" type="button" data-sv="${esc(a)}">Make savings</button>`:''}${!inUse(a)&&ACCTS.length>1?`<button class="x" type="button" data-rma="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}`}</div>`).join('');
   const mon=new Date().toLocaleDateString('en-GB',{month:'short',year:'numeric'}),prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return d.toLocaleDateString('en-GB',{month:'short',year:'numeric'})})();
-  $('#hhsheet').innerHTML=(hh.folder?`<div class="dest" style="margin-top:10px"><span style="color:var(--teal)">${SHEETI}</span><div><b>${esc(hh.sheet||'Fisk sheet')}</b><span>${esc(hh.folder)}</span></div></div>`:`<p class="mutep" style="margin:6px 0 0;font-size:14px">Not linked to a Google Sheet yet. That switches on in the Android app.</p>`)+(GS&&store&&store.url?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ghost" type="button" id="hhopen">Open in Google Sheets</button><button class="ghost" type="button" id="hhsync">Sync now</button><button class="ghost" type="button" id="hhleave">${leaveArm?'Tap to confirm':'Unlink this phone'}</button></div>`:'')+
+  $('#hhsheet').innerHTML=(hh.folder?`<div class="dest" style="margin-top:10px"><span style="color:var(--teal)">${SHEETI}</span><div><b>${esc(hh.sheet||'Fisk sheet')}</b><span>${esc(hh.folder)}</span></div></div>`:`<p class="mutep" style="margin:6px 0 0;font-size:14px">Not linked to a Google Sheet yet. That comes once you connect your Google account.</p>`)+(GS&&store&&store.url?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ghost" type="button" id="hhopen">Open in Google Sheets</button><button class="ghost" type="button" id="hhsync">Sync now</button><button class="ghost" type="button" id="hhleave">${leaveArm?'Tap to confirm':'Unlink this phone'}</button></div>`:'')+
     `<p class="mutep" style="margin:16px 0 0;font-size:14px">One tab per month, open for typing in entries. Everything else is locked so it can't be broken by accident.</p>
     <div class="tabsl"><span class="open">${esc(mon)}</span><span class="open">${esc(prev)}</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Budgets</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Accounts</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Household</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Summary</span></div>`;
 }
@@ -2380,6 +2402,44 @@ $('#updchk').addEventListener('click',e=>{
     if(/downloaded/.test(msg)){b.dataset.restart='1';b.textContent='Restart Fisk now'}else b.textContent='Check for updates';
   },()=>{b.textContent='Check for updates'}).finally(()=>{b.disabled=false});
 });
+/* ---------- delete account and reset ---------- */
+const longDate=d=>{const [y,m,dd]=String(d).split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+function resetName(){
+  const dates=txs.map(t=>String(t.date)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  const from=dates[0]||(hh&&hh.created?new Date(hh.created).toISOString().slice(0,10):todayStr());
+  return `FISK Finances ${longDate(from)} to ${longDate(todayStr())}`;
+}
+const linked=()=>!!(GS&&store&&store.rename);
+$('#resetband').hidden=!!(window.claude&&!GS); // in the shared prototype this would wipe everyone's data, so it's app only
+function rsShow(on){
+  const bg=$('#rsbg'),d=$('#rsdlg');
+  if(on){bg.hidden=d.hidden=false;void d.offsetWidth;bg.classList.add('on');d.classList.add('on');$('#rsword').value='';$('#rsyes').disabled=true;setTimeout(()=>$('#rsword').focus(),250)}
+  else{bg.classList.remove('on');d.classList.remove('on');setTimeout(()=>{bg.hidden=d.hidden=true},260)}
+}
+$('#resetopen').onclick=()=>{
+  $('#rsbody').innerHTML=`<p class="mutep" style="margin:0;font-size:15px">This will:</p><ul>
+    <li>remove your household, budgets, accounts and entries from this phone</li>
+    ${linked()?`<li>keep your Google Sheet, renamed to <b>${esc(resetName())}</b></li><li>leave anyone else in the household still able to open that sheet</li>`:'<li>delete what is saved on this phone, as there is no Google Sheet linked yet</li>'}
+    <li>take you back to setup next time you open Fisk</li></ul>`;
+  rsShow(true);
+};
+$('#rsno').onclick=()=>rsShow(false);$('#rsbg').onclick=()=>rsShow(false);
+$('#rsword').addEventListener('input',e=>{$('#rsyes').disabled=e.target.value.trim().toUpperCase()!=='RESET'});
+$('#rsword').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#rsyes').disabled)$('#rsyes').click()});
+$('#rsyes').onclick=async()=>{
+  const b=$('#rsyes');b.disabled=true;b.textContent='Resetting…';
+  if(linked()){
+    try{await store.rename(resetName())}
+    catch(err){console.warn(err);b.disabled=false;b.textContent='Reset Fisk';toast("Couldn't rename the Google Sheet, so nothing was reset. Check your signal and try again.");return}
+  }
+  try{
+    const keep=[];// nothing kept: a full reset
+    Object.keys(localStorage).filter(k=>!keep.includes(k)).forEach(k=>localStorage.removeItem(k));
+    sessionStorage.clear();
+  }catch(e){}
+  location.hash='';location.reload();
+};
+
 route();
 /* tell the Android app the page started fine (lets it roll back a broken update) */
 try{if(window.FiskAndroid&&FiskAndroid.ready){FiskAndroid.ready();const v=FiskAndroid.appVersion&&FiskAndroid.appVersion();if(v){$('#updbox').hidden=false;$('#appver').textContent='Fisk version '+v;try{$('#updst').textContent=FiskAndroid.updateStatus?FiskAndroid.updateStatus():''}catch(e){}let seen=0;try{seen=+localStorage.getItem('fisk.seenVersion')||0;localStorage.setItem('fisk.seenVersion',v)}catch(e){}if(seen&&v>seen)setTimeout(()=>toast('Fisk updated to version '+v),3200)}}}catch(e){}
