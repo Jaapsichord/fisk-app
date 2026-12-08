@@ -560,7 +560,11 @@ ul{list-style:none;margin:0;padding:0}
   <h2>Google Sheet</h2>
   <div id="hhsheet"></div>
 </div></div>
-<p class="mutep" id="appver" style="text-align:center;font-size:13px;margin:10px 0 0"></p>
+<div id="updbox" hidden style="text-align:center;margin:10px 0 0">
+  <p class="mutep" id="appver" style="font-size:13px;margin:0"></p>
+  <p class="mutep" id="updst" style="font-size:12px;margin:2px 0 8px"></p>
+  <button class="ghost" type="button" id="updchk">Check for updates</button>
+</div>
 </section>
 
 <section data-view="receipt" hidden>
@@ -1475,13 +1479,16 @@ $('#review').addEventListener('submit',async e=>{
    In the Android app, window.FiskAndroid gives Fisk a Google access token.
    SheetStore keeps the household's data in their own Google Sheet and
    offers the same small API the rest of Fisk already uses. */
+/* calls into the Android app that answer later */
+const NB=(()=>{const cbs={};let n=0;
+  window.__fiskCb=(id,ok,val)=>{const c=cbs[id];delete cbs[id];if(c){if(ok)c.res(val);else c.rej(new Error(val||'failed'))}};
+  return (fn,...a)=>new Promise((res,rej)=>{const A=window.FiskAndroid;if(!A||!A[fn])return rej(new Error('not available'));const id='n'+(++n);cbs[id]={res,rej};try{A[fn](id,...a)}catch(e){delete cbs[id];rej(e)}});
+})();
 /* switch to true to use real Google sign-in and Sheets in the Android app */
 const USE_GOOGLE=false;
 const GS=(()=>{
   const A=window.FiskAndroid;if(!A||!USE_GOOGLE)return null;
-  const cbs={};let n=0,tok=null,tokAt=0;
-  window.__fiskCb=(id,ok,val)=>{const c=cbs[id];delete cbs[id];if(c){if(ok)c.res(val);else c.rej(new Error(val||'failed'))}};
-  const call=(fn,...args)=>new Promise((res,rej)=>{const id='c'+(++n);cbs[id]={res,rej};try{A[fn](id,...args)}catch(e){delete cbs[id];rej(e)}});
+  let tok=null,tokAt=0;const call=NB;
   async function token(interactive){
     if(tok&&Date.now()-tokAt<40*60e3)return tok;
     tok=await call('getToken',!!interactive);tokAt=Date.now();return tok;
@@ -2098,9 +2105,17 @@ $('#cats').addEventListener('click',e=>{
   b.querySelector('span').textContent=catsOpen?'Show fewer':`Show ${n} more budget${n>1?'s':''}`;
   if(!catsOpen){const r=$('#cats').getBoundingClientRect();if(r.top<0)$('#cats').closest('.card').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
 });
+$('#updchk').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(b.dataset.restart){try{FiskAndroid.restart()}catch(err){}return}
+  b.disabled=true;b.textContent='Checking…';
+  NB('checkUpdate').then(msg=>{$('#updst').textContent=msg;
+    if(/downloaded/.test(msg)){b.dataset.restart='1';b.textContent='Restart Fisk now'}else b.textContent='Check for updates';
+  },()=>{b.textContent='Check for updates'}).finally(()=>{b.disabled=false});
+});
 route();
 /* tell the Android app the page started fine (lets it roll back a broken update) */
-try{if(window.FiskAndroid&&FiskAndroid.ready){FiskAndroid.ready();const v=FiskAndroid.appVersion&&FiskAndroid.appVersion();if(v){$('#appver').textContent='Fisk version '+v;let seen=0;try{seen=+localStorage.getItem('fisk.seenVersion')||0;localStorage.setItem('fisk.seenVersion',v)}catch(e){}if(seen&&v>seen)setTimeout(()=>toast('Fisk updated to version '+v),3200)}}}catch(e){}
+try{if(window.FiskAndroid&&FiskAndroid.ready){FiskAndroid.ready();const v=FiskAndroid.appVersion&&FiskAndroid.appVersion();if(v){$('#updbox').hidden=false;$('#appver').textContent='Fisk version '+v;try{$('#updst').textContent=FiskAndroid.updateStatus?FiskAndroid.updateStatus():''}catch(e){}let seen=0;try{seen=+localStorage.getItem('fisk.seenVersion')||0;localStorage.setItem('fisk.seenVersion',v)}catch(e){}if(seen&&v>seen)setTimeout(()=>toast('Fisk updated to version '+v),3200)}}}catch(e){}
 /* opening animation */
 let spT=[];
 /* in the Android app: white status bar icons over the green intro, dark ones over the app */
