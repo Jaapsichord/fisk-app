@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=28</script>
+<script>window.FISK_VERSION=29</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -986,14 +986,14 @@ function renderOverview(){
   $('#lefthead').textContent=left<0?'Over budget by':'Left to spend';
   $('#left').textContent=fmt(Math.abs(left));fitBig();
 
-  const rows=st.filter(s=>s.avail||s.spent||s.c.limit).sort((a,b)=>b.spent-a.spent||b.avail-a.avail);
+  const rows=st.slice().sort((a,b)=>b.spent-a.spent||b.avail-a.avail);
   const unc=mt.filter(t=>isOut(t)&&!cats.some(c=>c.id===t.cat)).reduce((a,t)=>a+(Number(t.pence)||0),0);
   const rowHtml=rows.map(({c,carry,avail,spent:s})=>{
     const w=avail>0?Math.min(100,s/avail*100):(s?100:0);
     const cls=avail>0?(s>avail?'over':''):(s?'over':'nolim');
     const left=avail-s;
     const sub=`<span class="num">${fmt(s)} of ${fmt(avail)}</span>`+(carry?`<span class="num">${carry>0?'+':'−'}${fmt(Math.abs(carry))} carried</span>`:'')+(c.roll?'<span class="tag">Compound</span>':'');
-    const val=avail>0||s?`<b class="num">${fmt(Math.abs(left))}</b><small>${left<0?'over':'left'}</small>`:'';
+    const val=avail>0||s?`<b class="num">${fmt(Math.abs(left))}</b><small>${left<0?'over':'left'}</small>`:'<small>No monthly amount</small>';
     return `<div class="row ${cls}"><div class="rl"><div><div class="rn">${esc(c.name)}</div><div class="rs">${sub}</div></div><div class="rv">${val}</div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`});
   if(unc)rowHtml.push(`<div class="row over"><div class="rl"><div><div class="rn">Uncategorised</div><div class="rs">Spent without a budget</div></div><div class="rv"><b class="num">${fmt(unc)}</b><small>spent</small></div></div></div>`);
   const SHOW=3,extra=rowHtml.length-SHOW;
