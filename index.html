@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=26</script>
+<script>window.FISK_VERSION=27</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -21,7 +21,7 @@
   if(!/github\.io$/.test(location.hostname))return;
   if(/access_token=|error=/.test(location.hash)){window.__fromGoogle=1;return}
   if(!localStorage.getItem('fisk.sheet')||!navigator.onLine)return;
-  var t=JSON.parse(sessionStorage.getItem('fisk.tok')||'null');if(t&&t.exp>Date.now())return;
+  var t=JSON.parse(localStorage.getItem('fisk.tok')||'null');if(t&&t.exp>Date.now())return;
   if(sessionStorage.getItem('fisk.authErr'))return;
   if(Date.now()-(+(sessionStorage.getItem('fisk.authTry')||0))<600000)return;
   var me=JSON.parse(localStorage.getItem('fisk.me')||'null');
@@ -1600,7 +1600,7 @@ const WEB_GOOGLE=/github\.io$/.test(location.hostname)&&GOOGLE.apiKey!=='PICKER_
   const q=new URLSearchParams(location.hash.slice(1));
   let back='';try{back=JSON.parse(atob(q.get('state')||'')||'{}').h||''}catch(e){}
   try{
-    if(q.get('access_token'))sessionStorage.setItem('fisk.tok',JSON.stringify({t:q.get('access_token'),exp:Date.now()+(+q.get('expires_in')||3600)*1000-120000}));
+    if(q.get('access_token'))localStorage.setItem('fisk.tok',JSON.stringify({t:q.get('access_token'),exp:Date.now()+(+q.get('expires_in')||3600)*1000-120000}));
     else sessionStorage.setItem('fisk.authErr',q.get('error')||'failed');
   }catch(e){}
   history.replaceState(null,'',location.pathname+location.search+back);
@@ -1612,7 +1612,7 @@ const GS=(()=>{
   const ME='fisk.me';
   function who(){try{return JSON.parse(localStorage.getItem(ME)||'null')}catch(e){return null}}
   let tok=null,tokAt=0;
-  function saved(){try{const o=JSON.parse(sessionStorage.getItem('fisk.tok')||'null');if(o&&o.exp>Date.now())return o.t}catch(e){}return null}
+  function saved(){try{const o=JSON.parse(localStorage.getItem('fisk.tok')||'null');if(o&&o.exp>Date.now())return o.t}catch(e){}return null}
   /* web: go to Google and come straight back with a token (no pop-ups) */
   function redirect(interactive){
     const w=who();
@@ -1642,7 +1642,7 @@ const GS=(()=>{
   async function api(url,opt={},again=true){
     const t=await token(false);
     const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
-    if(r.status===401&&again){tok=null;try{sessionStorage.removeItem('fisk.tok')}catch(e){}return api(url,opt,false)}
+    if(r.status===401&&again){tok=null;try{localStorage.removeItem('fisk.tok')}catch(e){}return api(url,opt,false)}
     if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}const e=new Error(m||('Google said '+r.status));e.status=r.status;throw e}
     return r.status===204?null:r.json();
   }
