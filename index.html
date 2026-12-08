@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
+<script>window.FISK_VERSION=5</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -2118,8 +2119,27 @@ $('#cats').addEventListener('click',e=>{
   b.querySelector('span').textContent=catsOpen?'Show fewer':`Show ${n} more budget${n>1?'s':''}`;
   if(!catsOpen){const r=$('#cats').getBoundingClientRect();if(r.top<0)$('#cats').closest('.card').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
 });
+/* web app: version number, update note and update check */
+if(window.FISK_VERSION&&!window.FiskAndroid){
+  const FV=window.FISK_VERSION;$('#updbox').hidden=false;$('#appver').textContent='Fisk version '+FV;
+  let seen=0;try{seen=+localStorage.getItem('fisk.seenVersion')||0;localStorage.setItem('fisk.seenVersion',FV)}catch(e){}
+  if(seen&&FV>seen)setTimeout(()=>toast('Fisk updated to version '+FV),3200);
+}
 $('#updchk').addEventListener('click',e=>{
   const b=e.currentTarget;
+  if(window.FISK_VERSION&&!window.FiskAndroid){
+    if(b.dataset.restart){location.reload();return}
+    b.disabled=true;b.textContent='Checking…';
+    const stamp=()=>new Date().toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    (navigator.serviceWorker?navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{}):Promise.resolve())
+      .then(()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'})).then(r=>r.text()).then(t=>{
+        const v=parseInt(t,10);
+        if(v>window.FISK_VERSION){$('#updst').textContent=`Version ${v} is ready (${stamp()})`;b.dataset.restart='1';b.textContent='Restart Fisk now'}
+        else{$('#updst').textContent=`Up to date (${stamp()})`;b.textContent='Check for updates'}
+      },()=>{$('#updst').textContent="Couldn't check, no signal? ("+stamp()+')';b.textContent='Check for updates'})
+      .finally(()=>{b.disabled=false});
+    return;
+  }
   if(b.dataset.restart){try{FiskAndroid.restart()}catch(err){}return}
   b.disabled=true;b.textContent='Checking…';
   NB('checkUpdate').then(msg=>{$('#updst').textContent=msg;
