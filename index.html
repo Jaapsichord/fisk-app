@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=31</script>
+<script>window.FISK_VERSION=32</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -532,6 +532,13 @@ ul{list-style:none;margin:0;padding:0}
 .reg .go1.in{background:var(--track);color:var(--teal)}
 .reg.done{opacity:.55}.reg.done .go1{background:none;color:var(--mute);pointer-events:none}
 .regsec{font-size:13px;font-weight:600;color:var(--mute);margin:10px 4px 0;text-transform:uppercase;letter-spacing:.04em}
+.regempty{font-size:14px;color:var(--mute);text-align:center;margin:2px 8px 10px;line-height:1.45}
+.regform{display:grid;gap:12px;padding:14px;margin:8px 0 14px;border:1px solid var(--rule);border-radius:18px;background:var(--field)}
+.rgseg{display:flex;width:100%;margin:0}.rgseg label{flex:1;text-align:center}
+.rgrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rgmoney{border:1px solid var(--rule);border-radius:12px;background:var(--card);padding-left:10px;font-weight:600}.rgmoney input{border:0;background:none;padding-left:2px}
+.regform input,.regform .fselb{background:var(--card)}
+.rgbtns{display:flex;gap:10px}.rgbtns>*{flex:1;min-height:48px;margin:0}
 /* reset */
 .dangerb{width:100%;min-height:50px;border:1.5px solid color-mix(in srgb,var(--claret) 45%,transparent);background:color-mix(in srgb,var(--claret) 8%,transparent);color:var(--claret);font-weight:600;border-radius:14px}
 .dangerb:disabled{opacity:.45}
@@ -700,9 +707,18 @@ ul{list-style:none;margin:0;padding:0}
         <button type="button" class="kindt" data-k="in"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><b>Came in</b><small>Money in</small></button>
         <button type="button" class="kindt" data-k="transfer"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg><b>Moved</b><small>Between accounts</small></button>
       </div>
-      <div id="regwrap" hidden>
+      <div id="regwrap">
         <button type="button" class="reghint" id="reghint"><span>Regular payments</span><i aria-hidden="true"></i></button>
         <div class="reglist" id="reglist"></div>
+        <button type="button" class="addrow" id="regadd">Add a regular payment</button>
+        <div class="regform" id="regform" hidden>
+          <div class="seg rgseg" role="radiogroup" aria-label="Type"><label><input type="radio" name="rgk" value="out" checked><span>Going out</span></label><label><input type="radio" name="rgk" value="in"><span>Coming in</span></label></div>
+          <label class="fl">Name<input id="rgname" maxlength="60" placeholder="e.g. Netflix or Salary" autocomplete="off"></label>
+          <div class="rgrow"><label class="fl">Amount<span class="money rgmoney">£<input id="rgamt" inputmode="decimal" placeholder="0.00"></span></label><label class="fl">Day of the month<input id="rgday" type="number" inputmode="numeric" min="1" max="31" placeholder="1"></label></div>
+          <label class="fl" id="rgcatl">Budget<select id="rgcat"></select></label>
+          <label class="fl">Account<select id="rgacct"></select></label>
+          <div class="rgbtns"><button type="button" class="ghost" id="rgcancel">Cancel</button><button type="button" class="go" id="rgsave">Save</button></div>
+        </div>
       </div>
     </div>
     <div class="step" data-step="amount" hidden><label class="amtwrap"><span class="cur">£</span><input id="amt" inputmode="decimal" placeholder="0.00" aria-label="Amount"></label></div>
@@ -1073,7 +1089,7 @@ function nextDue(day,paidMonth){
 function upcoming(){
   const cur=todayStr().slice(0,7),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const list=(plans.bills||[]).map(b=>{
-    const paidTx=txs.some(t=>isOut(t)&&String(t.date).startsWith(cur)&&pkey(partyOf(t))===pkey(b.name));
+    const paidTx=txs.some(t=>(b.kind==='in'?t.kind==='in':isOut(t))&&String(t.date).startsWith(cur)&&pkey(partyOf(t))===pkey(b.name));
     const paid=b.paid===cur||paidTx;
     const due=nextDue(Number(b.day)||1,paid?cur:null);
     return {...b,due,paid,days:Math.round((due-t0)/864e5),manual:true};
@@ -1202,7 +1218,7 @@ $('[data-view="insights"]').addEventListener('click',async e=>{
   if(t.closest('#bcancel2')){$('#billform').hidden=true;return}
   const del=t.closest('[data-delbill]');if(del){const i=plans.bills.findIndex(b=>b.id===del.dataset.delbill);if(i<0)return;const [gone]=plans.bills.splice(i,1);savePlans();renderInsights();toast('Removed '+gone.name,async()=>{plans.bills.splice(i,0,gone);savePlans();renderInsights()});return}
   const pay=t.closest('[data-paybill]');if(pay){const bl=plans.bills.find(b=>b.id===pay.dataset.paybill);if(!bl)return;pay.disabled=true;
-    try{await addTx({date:todayStr(),desc:bl.name,party:bl.name,pence:bl.pence,kind:'out',cat:bl.cat||'',account:bl.account||ACCTS[0],by:me,at:Date.now()});bl.paid=todayStr().slice(0,7);savePlans();renderInsights();toast(`Logged ${fmt(bl.pence)} · ${bl.name}`)}catch(err){fail(err);pay.disabled=false}}
+    try{await addTx({date:todayStr(),desc:bl.name,party:bl.name,pence:bl.pence,kind:bl.kind==='in'?'in':'out',cat:bl.kind==='in'?'income':(bl.cat||''),account:bl.account||ACCTS[0],by:me,at:Date.now()});bl.paid=todayStr().slice(0,7);savePlans();renderInsights();toast(`Logged ${fmt(bl.pence)} · ${bl.name}`)}catch(err){fail(err);pay.disabled=false}}
 });
 $('#billform').addEventListener('submit',e=>{e.preventDefault();
   const name=$('#bname2').value.trim().slice(0,40),p=toP($('#bamt').value),d=parseInt($('#bday').value,10);
@@ -1318,7 +1334,7 @@ function openSheet(){
   ['amt','desc','party','catq'].forEach(id=>{$('#'+id).value=''});
   $('#date').value=todayStr();
   document.querySelector('input[name=kind][value=out]').checked=true;$('#cat').selectedIndex=-1;$('#acct').value='Joint Spending Account';syncKind();
-  sIdx=0;sheet.hidden=sbg.hidden=false;showStep(0);try{renderRegulars()}catch(e){console.warn(e)}
+  sIdx=0;sheet.hidden=sbg.hidden=false;showStep(0);try{regFormOpen(false);renderRegulars()}catch(e){console.warn(e)}
   requestAnimationFrame(()=>requestAnimationFrame(()=>{sheet.classList.add('open');sbg.classList.add('open')}));
 }
 function closeSheet(){
@@ -2653,16 +2669,40 @@ function regularIncome(){
 }
 let regItems=[];
 function renderRegulars(){
-  const outs=upcoming().map(u=>({...u,kind:'out'})),ins=regularIncome();
+  const ups=upcoming(),outs=ups.filter(u=>u.kind!=='in').map(u=>({...u,kind:'out'}));
+  const mIns=ups.filter(u=>u.kind==='in'),seen=new Set(mIns.map(u=>pkey(u.name)));
+  const ins=mIns.concat(regularIncome().filter(u=>!seen.has(pkey(u.name))));
   regItems=outs.concat(ins);
-  $('#regwrap').hidden=!regItems.length||readOnly;
+  $('#regwrap').hidden=readOnly;
   const row=(u,i)=>{
     const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged this month':u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
     const sub=[when,u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
     return `<div class="reg${u.paid?' done':''}"><div class="t"><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':'Paid'}</button></div>`};
   const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join('');
-  $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'');
+  $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')
+    ||'<p class="regempty">Nothing here yet. Add the bills and income you get every month, then log them with one tap. Fisk also adds payments it sees repeating.</p>';
 }
+function regKind(){return (document.querySelector('input[name=rgk]:checked')||{}).value||'out'}
+function regFormOpen(on){
+  $('#regform').hidden=!on;$('#regadd').hidden=on;
+  if(on){['rgname','rgamt','rgday'].forEach(id=>$('#'+id).value='');document.querySelector('input[name=rgk][value=out]').checked=true;
+    $('#rgcat').innerHTML=catOpts(cats[0]?cats[0].id:'');$('#rgacct').innerHTML=acctOpts(ACCTS[0]);$('#rgcatl').hidden=false;
+    setTimeout(()=>{$('#regform').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});$('#rgname').focus()},60)}
+}
+$('#regadd').onclick=()=>regFormOpen(true);
+$('#rgcancel').onclick=()=>regFormOpen(false);
+document.querySelectorAll('input[name=rgk]').forEach(r=>r.addEventListener('change',()=>{$('#rgcatl').hidden=regKind()==='in'}));
+$('#rgsave').onclick=()=>{
+  const name=$('#rgname').value.trim().slice(0,60),pence=toP($('#rgamt').value),day=Math.round(+$('#rgday').value||0),kind=regKind();
+  if(!name){toast('Give it a name');return}
+  if(!isFinite(pence)||pence<=0){toast('Enter an amount');return}
+  if(day<1||day>31){toast('Day of the month needs to be 1 to 31');return}
+  const bl={id:'r'+Date.now().toString(36),name,pence,day,kind,account:$('#rgacct').value||ACCTS[0]};
+  if(kind!=='in')bl.cat=$('#rgcat').value||'';
+  plans.bills=(plans.bills||[]).concat([bl]);savePlans();
+  regFormOpen(false);renderRegulars();try{renderInsights()}catch(e){}
+  toast(`Added ${name}`);
+};
 $('#reghint').onclick=()=>{const st=$('#reghint').closest('.step');st.scrollTo({top:$('#reghint').offsetTop-8,behavior:calm()?'auto':'smooth'})};
 $('#reglist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-reg]');if(!b)return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
