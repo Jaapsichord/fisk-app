@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=16</script>
+<script>window.FISK_VERSION=17</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -489,6 +489,12 @@ ul{list-style:none;margin:0;padding:0}
 .rawocr{margin-top:8px;font-size:13px}.rawocr summary{color:var(--teal);font-weight:600;cursor:pointer}.rawocr pre{white-space:pre-wrap;font-size:12px;background:var(--field);border-radius:12px;padding:10px;max-height:240px;overflow:auto;user-select:text}
 /* receipt: line Fisk couldn't read */
 .irow.miss .in{border-color:var(--claret);color:var(--claret)}
+/* setup: location choices */
+.suh{font-size:16px;margin:20px 0 10px}
+.optl .radio{width:24px;height:24px;border-radius:99px;border:2px solid var(--rule);flex:none;display:grid;place-items:center;transition:border-color .2s}
+.optl[aria-pressed=true] .radio{border-color:var(--teal)}
+.optl[aria-pressed=true] .radio::after{content:'';width:12px;height:12px;border-radius:99px;background:var(--teal)}
+.nfbox{display:flex;gap:8px;align-items:center}.nfbox input{min-height:52px;font-size:17px}
 /* reset */
 .dangerb{width:100%;min-height:50px;border:1.5px solid color-mix(in srgb,var(--claret) 45%,transparent);background:color-mix(in srgb,var(--claret) 8%,transparent);color:var(--claret);font-weight:600;border-radius:14px}
 .dangerb:disabled{opacity:.45}
@@ -1860,8 +1866,11 @@ function authBanner(on){
 }
 document.addEventListener('click',e=>{if(e.target.closest('#gsre')&&GS)GS.reconnect()});
 /* make a new household: Fisk folder + sheet with its tabs, dropdowns and locks */
-async function createHouseholdSheet(name,invites,step,parent){
+async function createHouseholdSheet(name,invites,step,parent,newName){
   step(0);
+  const mk=(nm,par)=>GS.api(DRAPI+'/files?fields=id',{method:'POST',body:JSON.stringify(Object.assign({name:nm,mimeType:'application/vnd.google-apps.folder'},par&&par.id?{parents:[par.id]}:{}))});
+  let where=(parent&&parent.name?parent.name:'My Drive');
+  if(newName&&newName.trim()){const nf=await mk(newName.trim(),parent);parent={id:nf.id,name:newName.trim()};where+=' / '+newName.trim()}
   const f=await GS.api(DRAPI+'/files?fields=id',{method:'POST',body:JSON.stringify(Object.assign({name:'Fisk',mimeType:'application/vnd.google-apps.folder'},parent&&parent.id?{parents:[parent.id]}:{}))});
   step(1);
   const k=todayStr().slice(0,7);
@@ -1874,7 +1883,7 @@ async function createHouseholdSheet(name,invites,step,parent){
   await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:monthTabRequests(sid(tabOf(k)))})});
   step(3);
   await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:['Budgets','Accounts','Household','_fisk'].map(t=>({addProtectedRange:{protectedRange:{range:{sheetId:sid(t)},warningOnly:true,description:'Managed by Fisk. Change this in the app so nothing breaks.'}}})).concat(['Budgets','Accounts'].map(bold))})});
-  return {id,folder:(parent&&parent.name?parent.name:'My Drive')+' / Fisk'};
+  return {id,folder:where+' / Fisk'};
 }
 
 
@@ -2137,10 +2146,20 @@ function suRender(dir){
     h=`<h1 id="sutitle">Sign in with Google</h1><p class="lead">${su.mode==='join'?'Use the Google account your invite was sent to.':"Fisk keeps your household's numbers in a Google Sheet that you own. It can only open the files it makes."}</p>`+
       (su.signed?`<div class="signed"><span class="tick"></span><div><b>Signed in</b><div class="mutep" style="font-size:14px">${esc(names[me]||'Your Google account')}</div></div></div>`:`<button class="gbtn" type="button" id="gsign">Continue with Google</button>`);
   }else if(step==='where'&&GS&&!su.demo){
-    const where=(su.parent&&su.parent.name)||'My Drive';
-    h=`<h1 id="sutitle">Where should Fisk live?</h1><p class="lead">Pick a folder in your Google Drive. Fisk makes a folder called Fisk there, with your household's sheet inside.</p>
-    <button class="optl" type="button" id="gpick"><span class="ico">${FOLDER}</span><span><b>${esc(where)}</b><small>Tap to choose a different folder</small></span>${CHEV}</button>
-    <div class="dest"><span class="ico" style="color:var(--teal)">${SHEETI}</span><div><b>Fisk will go here</b><span>${esc(where)} / Fisk</span></div></div>`;
+    const top=!su.parent,nf=su.newName||'';
+    const path=['My Drive'].concat(su.parent?[su.parent.name]:[]).concat(nf?[nf]:[]).concat(['Fisk']);
+    const TICK='<span class="radio" aria-hidden="true"></span>';
+    h=`<h1 id="sutitle">Where should Fisk live?</h1><p class="lead">Fisk makes a folder called Fisk in your Google Drive, with your household's sheet inside.</p>
+    <div class="dest" style="margin:0 0 18px"><span class="ico" style="color:var(--teal)">${SHEETI}</span><div><b>Fisk will go here</b><span>${path.map(esc).join(' / ')}</span></div></div>
+    <h2 class="suh">Put it in</h2>
+    <div class="sulist">
+      <button class="optl pick" type="button" data-loc="top" aria-pressed="${top}"><span class="ico">${HOUSEI}</span><span><b>The top of My Drive</b><small>Not inside any other folder</small></span>${TICK}</button>
+      <button class="optl pick" type="button" data-loc="pick" aria-pressed="${!top}"><span class="ico">${FOLDER}</span><span><b>${su.parent?esc(su.parent.name):'A folder I already have'}</b><small>${su.parent?'Tap to choose a different folder':'Opens Google Drive so you can choose it'}</small></span>${TICK}</button>
+    </div>
+    <h2 class="suh">New folder <span class="mutep" style="font-weight:500">(optional)</span></h2>
+    ${su.nfOpen||nf?`<div class="nfbox"><input id="nfname2" data-f="newName" value="${esc(nf)}" placeholder="e.g. Home finances" maxlength="60" aria-label="New folder name" autocomplete="off">${nf?`<button class="x" type="button" id="nfclear" aria-label="Don't make a new folder">×</button>`:''}</div>
+      <p class="sunote" style="margin-top:8px">Fisk will make this folder ${top?'at the top of My Drive':'inside '+esc(su.parent.name)}, then put the Fisk folder in it.</p>`
+      :`<button class="addrow" type="button" id="nfopen2">Make a new folder for it</button>`}`;
     label='Put Fisk here';
   }else if(step==='where'){
     const kids=Object.keys(node());
@@ -2171,7 +2190,7 @@ function suRender(dir){
     label=su.inv.length?`Invite ${su.inv.length} and finish`:'Finish without inviting';
   }else if(step==='make'){
     const na=su.accts.filter(a=>a.n.trim()).length,nb=su.buds.filter(b=>b.n.trim()).length;
-    const items=[`Making a Fisk folder in ${GS&&!su.demo?'My Drive':su.path.join(' / ')}`,`Creating the sheet “Fisk – ${su.name.trim()}”`,`Adding the ${mon} tab for entries`,'Locking the Budgets, Accounts and Household tabs',`Saving ${na} account${na>1?'s':''}${nb?` and ${nb} budget${nb>1?'s':''}`:''}`];
+    const items=[`Making a Fisk folder in ${GS&&!su.demo?['My Drive'].concat(su.parent?[su.parent.name]:[]).concat(su.newName&&su.newName.trim()?[su.newName.trim()]:[]).join(' / '):su.path.join(' / ')}`,`Creating the sheet “Fisk – ${su.name.trim()}”`,`Adding the ${mon} tab for entries`,'Locking the Budgets, Accounts and Household tabs',`Saving ${na} account${na>1?'s':''}${nb?` and ${nb} budget${nb>1?'s':''}`:''}`];
     if(su.inv.length)items.push(`Sharing with ${su.inv.length} ${su.inv.length>1?'people':'person'}`);
     h=`<h1 id="sutitle">Setting up Fisk</h1><p class="lead" id="mklead">This only takes a moment.</p><ul class="mk">${items.map(t=>`<li><i></i><span>${esc(t)}</span></li>`).join('')}</ul>`;
     go.hidden=true;label='Open Fisk';
@@ -2219,7 +2238,7 @@ async function runReal(){
   go.hidden=true;$('#mklead').textContent='This only takes a moment.';
   try{
     let made=su.made;
-    if(!made){made=await createHouseholdSheet(su.name.trim(),su.inv,step,su.parent);su.made=made}
+    if(!made){made=await createHouseholdSheet(su.name.trim(),su.inv,step,su.parent,su.newName);su.made=made}
     try{localStorage.setItem(SHEET_ID_KEY,made.id)}catch(e){}
     if(!store||store.id!==made.id){store=SheetStore(made.id);listen()}
     step(4);
@@ -2284,6 +2303,10 @@ $('#subody').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!su)return;
   if(b.dataset.mode){su.mode=b.dataset.mode;su.i=1;suRender(1)}
   else if(b.id==='gsign'){b.disabled=true;b.textContent='Signing in…';if(GS&&!su.demo){try{sessionStorage.setItem('fisk.su',JSON.stringify(su))}catch(e){}GS.signIn().then(w=>{me=w.email;names[me]=w.name;if(!su)return;su.signed=true;suRender(0)},err=>{console.warn(err);toast("Couldn't sign in to Google. Try again.");if(su)suRender(0)})}else setTimeout(()=>{if(!su)return;su.signed=true;suRender(0)},700)}
+  else if(b.dataset.loc==='top'){su.parent=null;suRender(0)}
+  else if(b.dataset.loc==='pick'){b.disabled=true;GS.pick('folder').then(f=>{if(f&&su){su.parent=f;suRender(0)}},err=>{console.warn(err);toast("Couldn't open Google Drive. Try again.")}).finally(()=>{b.disabled=false})}
+  else if(b.id==='nfopen2'){su.nfOpen=true;suRender(0);const n=$('#nfname2');n&&n.focus()}
+  else if(b.id==='nfclear'){su.newName='';su.nfOpen=false;suRender(0)}
   else if(b.id==='gpick'){b.disabled=true;GS.pick('folder').then(f=>{if(f&&su){su.parent=f;suRender(0)}},err=>{console.warn(err);toast("Couldn't open Google Drive. Try again.")}).finally(()=>{b.disabled=false})}
   else if(b.id==='gfind'){b.disabled=true;GS.pick('sheet').then(f=>{if(f&&su){su.pickedSheet=f;suRender(0)}},err=>{console.warn(err);toast("Couldn't open Google Drive. Try again.")}).finally(()=>{b.disabled=false})}
   else if(b.dataset.into!=null){su.path.push(b.dataset.into);su.newf=false;suRender(1)}
@@ -2310,6 +2333,7 @@ $('#subody').addEventListener('input',e=>{
   else if(t.dataset.b!=null)su.buds[+t.dataset.b][f]=t.value;
   else if(f==='name')su.name=t.value;
   else if(f==='link')su.link=t.value;
+  else if(f==='newName'){su.newName=t.value.replace(/[\/\\]/g,'').slice(0,60);const d=document.querySelector('.dest span:last-child');if(d)d.textContent=['My Drive'].concat(su.parent?[su.parent.name]:[]).concat(su.newName.trim()?[su.newName.trim()]:[]).concat(['Fisk']).join(' / ')}
   suValid();
 });
 $('#subody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nfname'){e.preventDefault();$('#nfok').click()}else if(e.key==='Enter'&&e.target.id==='suname'&&!$('#sugo').disabled){$('#sugo').click()}});
