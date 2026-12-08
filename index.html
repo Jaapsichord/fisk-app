@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=14</script>
+<script>window.FISK_VERSION=15</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -1559,31 +1559,101 @@ const NB=(()=>{const cbs={};let n=0;
 })();
 /* switch to true to use real Google sign-in and Sheets in the Android app */
 const USE_GOOGLE=false;
+const GOOGLE={
+  clientId:'761486337585-njbun5vi6n6ig1jb8qt7em5bjgr670hb.apps.googleusercontent.com',
+  appId:'761486337585',
+  apiKey:'PICKER_API_KEY',
+  scopes:'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile openid'
+};
+const WEB_GOOGLE=/github\.io$/.test(location.hostname)&&GOOGLE.apiKey!=='PICKER_API_KEY';
+/* coming back from Google's sign-in page: pick up the access token from the address */
+(()=>{
+  if(!WEB_GOOGLE||!/access_token=|error=/.test(location.hash))return;
+  const q=new URLSearchParams(location.hash.slice(1));
+  let back='';try{back=JSON.parse(atob(q.get('state')||'')||'{}').h||''}catch(e){}
+  try{
+    if(q.get('access_token'))sessionStorage.setItem('fisk.tok',JSON.stringify({t:q.get('access_token'),exp:Date.now()+(+q.get('expires_in')||3600)*1000-120000}));
+    else sessionStorage.setItem('fisk.authErr',q.get('error')||'failed');
+  }catch(e){}
+  history.replaceState(null,'',location.pathname+location.search+back);
+})();
 const GS=(()=>{
-  const A=window.FiskAndroid;if(!A||!USE_GOOGLE)return null;
-  let tok=null,tokAt=0;const call=NB;
+  const A=window.FiskAndroid;
+  const android=!!(A&&USE_GOOGLE);
+  if(!android&&!WEB_GOOGLE)return null;
+  const ME='fisk.me';
+  function who(){try{return JSON.parse(localStorage.getItem(ME)||'null')}catch(e){return null}}
+  let tok=null,tokAt=0;
+  function saved(){try{const o=JSON.parse(sessionStorage.getItem('fisk.tok')||'null');if(o&&o.exp>Date.now())return o.t}catch(e){}return null}
+  /* web: go to Google and come straight back with a token (no pop-ups) */
+  function redirect(interactive){
+    const w=who();
+    const p=new URLSearchParams({client_id:GOOGLE.clientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:GOOGLE.scopes,include_granted_scopes:'true',
+      state:btoa(JSON.stringify({h:location.hash||''})),prompt:interactive?'select_account':'none'});
+    if(w&&w.email&&!interactive)p.set('login_hint',w.email);
+    try{sessionStorage.setItem('fisk.authTry',String(Date.now()))}catch(e){}
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+p);
+    return new Promise(()=>{}); // the page is leaving
+  }
+  // only try a silent trip to Google when nothing on screen would be lost
+  function quietMoment(){
+    const a=document.activeElement;
+    return !document.hidden&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&$('#setup').hidden&&!document.querySelector('.sheet.open,.rsdlg.on');
+  }
   async function token(interactive){
-    if(tok&&Date.now()-tokAt<40*60e3)return tok;
-    tok=await call('getToken',!!interactive);tokAt=Date.now();return tok;
+    if(android){
+      if(tok&&Date.now()-tokAt<40*60e3)return tok;
+      tok=await NB('getToken',!!interactive);tokAt=Date.now();return tok;
+    }
+    const t=saved();if(t)return t;
+    if(interactive)return redirect(true);
+    const last=+(sessionStorage.getItem('fisk.authTry')||0);
+    if(Date.now()-last>10*60e3&&!sessionStorage.getItem('fisk.authErr')&&quietMoment())return redirect(false);
+    const e=new Error('needs_auth');e.needsAuth=true;throw e;
   }
   async function api(url,opt={},again=true){
-    let t;try{t=await token(false)}catch(e){t=await token(true)}
+    const t=await token(false);
     const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
-    if(r.status===401&&again){tok=null;return api(url,opt,false)}
+    if(r.status===401&&again){tok=null;try{sessionStorage.removeItem('fisk.tok')}catch(e){}return api(url,opt,false)}
     if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}const e=new Error(m||('Google said '+r.status));e.status=r.status;throw e}
     return r.status===204?null:r.json();
   }
-  const ME='fisk.me';
   async function signIn(){
-    tok=null;await token(true);
+    if(android)tok=null;
+    else if(!saved())return redirect(true);
+    if(android)await token(true);
     const u=await api('https://www.googleapis.com/oauth2/v3/userinfo');
-    const who={email:String(u.email||'').toLowerCase(),name:u.given_name||u.name||u.email};
-    try{localStorage.setItem(ME,JSON.stringify(who))}catch(e){}
-    return who;
+    const w={email:String(u.email||'').toLowerCase(),name:u.given_name||u.name||u.email};
+    try{localStorage.setItem(ME,JSON.stringify(w));sessionStorage.removeItem('fisk.authErr')}catch(e){}
+    return w;
   }
-  function who(){try{return JSON.parse(localStorage.getItem(ME)||'null')}catch(e){return null}}
-  const openUrl=u=>{try{A.openUrl(u)}catch(e){location.href=u}};
-  return {token,api,signIn,who,openUrl};
+  const reconnect=()=>{try{sessionStorage.removeItem('fisk.authErr')}catch(e){}return redirect(true)};
+  const hasToken=()=>android?true:!!saved();
+  const openUrl=u=>{if(android){try{A.openUrl(u)}catch(e){location.href=u}}else window.open(u,'_blank','noopener')};
+  /* Google's own file picker: choose a folder, or find the household sheet */
+  let pickerReady=null;
+  function loadPicker(){
+    if(!pickerReady)pickerReady=new Promise((res,rej)=>{
+      const go=()=>gapi.load('picker',{callback:res,onerror:rej});
+      if(window.gapi)return go();
+      const s=document.createElement('script');s.src='https://apis.google.com/js/api.js';s.onload=go;s.onerror=()=>{pickerReady=null;rej(new Error('load'))};document.head.appendChild(s);
+    });
+    return pickerReady;
+  }
+  async function pick(kind){
+    const t=await token(false);await loadPicker();
+    return new Promise(res=>{
+      const P=google.picker;let view;
+      if(kind==='folder'){view=new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes('application/vnd.google-apps.folder').setParent('root')}
+      else{view=new P.DocsView(P.ViewId.SPREADSHEETS).setQuery('Fisk')}
+      const b=new P.PickerBuilder().addView(view).setOAuthToken(t).setDeveloperKey(GOOGLE.apiKey).setAppId(GOOGLE.appId)
+        .setOrigin(location.origin).setTitle(kind==='folder'?'Choose where Fisk lives':'Choose your household\'s Fisk sheet')
+        .setCallback(d=>{if(d.action===P.Action.PICKED){const x=d.docs[0];res({id:x.id,name:x.name})}else if(d.action===P.Action.CANCEL)res(null)});
+      if(kind!=='folder')b.enableFeature(P.Feature.SUPPORT_DRIVES);
+      b.build().setVisible(true);
+    });
+  }
+  return {token,api,signIn,who,openUrl,reconnect,hasToken,pick,web:!android};
 })();
 
 const SHAPI='https://sheets.googleapis.com/v4/spreadsheets',DRAPI='https://www.googleapis.com/drive/v3';
@@ -1753,7 +1823,7 @@ function SheetStore(ssid){
   let statusSent=false,errs=0;
   async function loop(){
     clearTimeout(timer);
-    try{await pull();errs=0}catch(e){errs++;console.warn('Fisk sync',e);if(errs===1&&!hasFresh&&onErr)onErr(e)}
+    try{await pull();errs=0;authBanner(false)}catch(e){if(e.needsAuth){authBanner(true);return}errs++;console.warn('Fisk sync',e);if(errs===1&&!hasFresh&&onErr)onErr(e)}
     if(!document.hidden)timer=setTimeout(loop,Math.min(15000*(errs+1),60000));
   }
   let onErr=null;
@@ -1777,16 +1847,22 @@ function SheetStore(ssid){
     id:ssid,
     url:'https://docs.google.com/spreadsheets/d/'+ssid+'/edit',
     rename:async(name)=>GS.api(DRAPI+'/files/'+ssid+'?fields=id,name',{method:'PATCH',body:JSON.stringify({name})}),
-    share:async(email)=>GS.api(DRAPI+'/files/'+ssid+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You have been invited to a Fisk household. Install Fisk, choose Join a household, and paste in the link to this sheet.'),{method:'POST',body:JSON.stringify({type:'user',role:'writer',emailAddress:email})}),
+    share:async(email)=>GS.api(DRAPI+'/files/'+ssid+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You\'ve been invited to a Fisk household. Open jaapsichord.github.io/fisk-app, choose Join a household, and pick this sheet.'),{method:'POST',body:JSON.stringify({type:'user',role:'writer',emailAddress:email})}),
     unshare:async(email)=>{const r=await GS.api(DRAPI+'/files/'+ssid+'/permissions?fields=permissions(id,emailAddress,role)');const p=(r.permissions||[]).find(x=>String(x.emailAddress).toLowerCase()===String(email).toLowerCase());if(p)await GS.api(DRAPI+'/files/'+ssid+'/permissions/'+p.id,{method:'DELETE'})}
   };
   return api;
 }
 
+function authBanner(on){
+  const st=$('#status');if(!st)return;
+  if(on){st.innerHTML='Showing what was saved on this phone. <button type="button" class="link" id="gsre">Reconnect Google</button> to sync.'}
+  else if(st.querySelector('#gsre'))st.textContent="Synced with your household's Google Sheet.";
+}
+document.addEventListener('click',e=>{if(e.target.closest('#gsre')&&GS)GS.reconnect()});
 /* make a new household: Fisk folder + sheet with its tabs, dropdowns and locks */
-async function createHouseholdSheet(name,invites,step){
+async function createHouseholdSheet(name,invites,step,parent){
   step(0);
-  const f=await GS.api(DRAPI+'/files?fields=id',{method:'POST',body:JSON.stringify({name:'Fisk',mimeType:'application/vnd.google-apps.folder'})});
+  const f=await GS.api(DRAPI+'/files?fields=id',{method:'POST',body:JSON.stringify(Object.assign({name:'Fisk',mimeType:'application/vnd.google-apps.folder'},parent&&parent.id?{parents:[parent.id]}:{}))});
   step(1);
   const k=todayStr().slice(0,7);
   const ss=await GS.api(SHAPI,{method:'POST',body:JSON.stringify({properties:{title:'Fisk – '+name,locale:'en_GB',timeZone:'Europe/London'},sheets:[
@@ -1798,7 +1874,7 @@ async function createHouseholdSheet(name,invites,step){
   await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:monthTabRequests(sid(tabOf(k)))})});
   step(3);
   await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:['Budgets','Accounts','Household','_fisk'].map(t=>({addProtectedRange:{protectedRange:{range:{sheetId:sid(t)},warningOnly:true,description:'Managed by Fisk. Change this in the app so nothing breaks.'}}})).concat(['Budgets','Accounts'].map(bold))})});
-  return {id,folder:'My Drive / Fisk'};
+  return {id,folder:(parent&&parent.name?parent.name:'My Drive')+' / Fisk'};
 }
 
 
@@ -2036,10 +2112,10 @@ const suSteps=()=>su.mode==='join'?SU_JOIN:SU_START;
 const FOLDER='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const CHEV='<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const SHEETI='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 9h16M4 15h16M10 9v12"/></svg>';
-function openSetup(demo){
+function openSetup(demo,restore){
   mkT.forEach(clearTimeout);mkT=[];
   drive=JSON.parse(JSON.stringify(SAMPLE_DRIVE));
-  su={demo,mode:'start',i:0,signed:false,path:['My Drive'],newf:false,name:'',accts:[{n:'',b:'',s:false}],buds:[],inv:[],picked:false,done:false};
+  su=restore||{demo,mode:'start',i:0,signed:false,path:['My Drive'],newf:false,name:'',accts:[{n:'',b:'',s:false}],buds:[],inv:[],picked:false,done:false};
   $('#sudemo').hidden=!demo;$('#setup').hidden=false;suRender(0);
 }
 function node(){let n=drive;su.path.forEach(k=>{n=n[k]});return n}
@@ -2061,9 +2137,11 @@ function suRender(dir){
     h=`<h1 id="sutitle">Sign in with Google</h1><p class="lead">${su.mode==='join'?'Use the Google account your invite was sent to.':"Fisk keeps your household's numbers in a Google Sheet that you own. It can only open the files it makes."}</p>`+
       (su.signed?`<div class="signed"><span class="tick"></span><div><b>Signed in</b><div class="mutep" style="font-size:14px">${esc(names[me]||'Your Google account')}</div></div></div>`:`<button class="gbtn" type="button" id="gsign">Continue with Google</button>`);
   }else if(step==='where'&&GS&&!su.demo){
-    h=`<h1 id="sutitle">Where Fisk will live</h1><p class="lead">Fisk makes a folder called Fisk in your Google Drive, with your household's sheet inside.</p>
-    <div class="dest"><span class="ico" style="color:var(--teal)">${SHEETI}</span><div><b>My Drive / Fisk</b><span>You can move the Fisk folder anywhere in Drive afterwards. Fisk will still find it.</span></div></div>`;
-    label='Sounds good';
+    const where=(su.parent&&su.parent.name)||'My Drive';
+    h=`<h1 id="sutitle">Where should Fisk live?</h1><p class="lead">Pick a folder in your Google Drive. Fisk makes a folder called Fisk there, with your household's sheet inside.</p>
+    <button class="optl" type="button" id="gpick"><span class="ico">${FOLDER}</span><span><b>${esc(where)}</b><small>Tap to choose a different folder</small></span>${CHEV}</button>
+    <div class="dest"><span class="ico" style="color:var(--teal)">${SHEETI}</span><div><b>Fisk will go here</b><span>${esc(where)} / Fisk</span></div></div>`;
+    label='Put Fisk here';
   }else if(step==='where'){
     const kids=Object.keys(node());
     h=`<h1 id="sutitle">Where should Fisk live?</h1><p class="lead">Pick a folder in your Google Drive. Fisk makes a folder called Fisk there, with your household's sheet inside.</p>
@@ -2089,7 +2167,7 @@ function suRender(dir){
     h=`<h1 id="sutitle">Invite your household</h1><p class="lead">Add as many people as you like. Google emails them access to the sheet, and they join from the Fisk app.</p>
     <form class="nf" id="invf" style="margin:0"><input type="email" id="invem" placeholder="Their Google email" aria-label="Email to invite" autocomplete="off"><button class="ghost" type="submit">Add</button></form>
     <div class="suchips">${su.inv.map((e,k)=>`<span class="suchip"><span>${esc(e)}</span><button type="button" data-deli="${k}" aria-label="Remove ${esc(e)}">×</button></span>`).join('')}</div>
-    ${GS&&!su.demo?'<p class="sunote">Google emails them a link to the sheet. They install Fisk, choose Join a household, and paste that link in.</p>':'<div class="share"><span>Or send an invite link</span><button class="ghost" type="button" id="sucopy">Copy link</button></div>'}`;
+    ${GS&&!su.demo?'<p class="sunote">Google emails them to say the sheet has been shared. They open Fisk, choose Join a household, and pick the sheet from their Drive.</p>':'<div class="share"><span>Or send an invite link</span><button class="ghost" type="button" id="sucopy">Copy link</button></div>'}`;
     label=su.inv.length?`Invite ${su.inv.length} and finish`:'Finish without inviting';
   }else if(step==='make'){
     const na=su.accts.filter(a=>a.n.trim()).length,nb=su.buds.filter(b=>b.n.trim()).length;
@@ -2098,9 +2176,9 @@ function suRender(dir){
     h=`<h1 id="sutitle">Setting up Fisk</h1><p class="lead" id="mklead">This only takes a moment.</p><ul class="mk">${items.map(t=>`<li><i></i><span>${esc(t)}</span></li>`).join('')}</ul>`;
     go.hidden=true;label='Open Fisk';
   }else if(step==='join'&&GS&&!su.demo){
-    h=`<h1 id="sutitle">Join a household</h1><p class="lead">Open the email Google sent when you were invited, copy the link to the sheet, and paste it here.</p>
-    <input id="sulink" data-f="link" value="${esc(su.link||'')}" placeholder="Paste the sheet link" aria-label="Sheet link" autocomplete="off">
-    <p class="sunote">Use the Google account the invite was sent to.</p>`;
+    h=`<h1 id="sutitle">Join a household</h1><p class="lead">Find the Fisk sheet that was shared with you. It's called "Fisk – " followed by the household's name.</p>
+    <button class="optl" type="button" id="gfind" aria-pressed="${!!su.pickedSheet}"><span class="ico">${SHEETI}</span><span><b>${su.pickedSheet?esc(su.pickedSheet.name):'Find the household sheet'}</b><small>${su.pickedSheet?'Tap to choose a different one':'Opens your Google Drive'}</small></span>${CHEV}</button>
+    <p class="sunote">Use the Google account the invite was sent to. Can't see it? Ask them to invite you again from Fisk's Settings.</p>`;
     label='Join';
   }else if(step==='join'){
     const has=!!hh;
@@ -2125,7 +2203,7 @@ function suValid(){
   if(step==='google')ok=su.signed;
   else if(step==='name')ok=!!su.name.trim();
   else if(step==='accounts'){const ns=su.accts.map(a=>a.n.trim().toLowerCase()).filter(Boolean);ok=ns.length>0&&new Set(ns).size===ns.length}
-  else if(step==='join')ok=GS&&!su.demo?!!sheetIdFrom(su.link):(su.picked||/\S{6,}/.test(su.link||''));
+  else if(step==='join')ok=GS&&!su.demo?!!(su.pickedSheet||sheetIdFrom(su.link)):(su.picked||/\S{6,}/.test(su.link||''));
   go.disabled=!ok;
   if(step==='budgets'){const nb=su.buds.filter(b=>b.n.trim()).length;go.textContent=nb?`Add ${nb} budget${nb>1?'s':''}`:'Start blank'}
 }
@@ -2141,7 +2219,7 @@ async function runReal(){
   go.hidden=true;$('#mklead').textContent='This only takes a moment.';
   try{
     let made=su.made;
-    if(!made){made=await createHouseholdSheet(su.name.trim(),su.inv,step);su.made=made}
+    if(!made){made=await createHouseholdSheet(su.name.trim(),su.inv,step,su.parent);su.made=made}
     try{localStorage.setItem(SHEET_ID_KEY,made.id)}catch(e){}
     if(!store||store.id!==made.id){store=SheetStore(made.id);listen()}
     step(4);
@@ -2158,7 +2236,7 @@ async function runReal(){
 }
 
 async function joinReal(){
-  const go=$('#sugo'),id=sheetIdFrom(su.link);if(!id)return;
+  const go=$('#sugo'),id=(su.pickedSheet&&su.pickedSheet.id)||sheetIdFrom(su.link);if(!id)return;
   go.disabled=true;go.textContent='Checking…';
   try{
     const r=await GS.api(SHAPI+'/'+id+'/values/'+encodeURIComponent("'_fisk'!A1:B200"));
@@ -2205,7 +2283,9 @@ $('#sugo').onclick=()=>{
 $('#subody').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!su)return;
   if(b.dataset.mode){su.mode=b.dataset.mode;su.i=1;suRender(1)}
-  else if(b.id==='gsign'){b.disabled=true;b.textContent='Signing in…';if(GS&&!su.demo){GS.signIn().then(w=>{me=w.email;names[me]=w.name;if(!su)return;su.signed=true;suRender(0)},err=>{console.warn(err);toast("Couldn't sign in to Google. Try again.");if(su)suRender(0)})}else setTimeout(()=>{if(!su)return;su.signed=true;suRender(0)},700)}
+  else if(b.id==='gsign'){b.disabled=true;b.textContent='Signing in…';if(GS&&!su.demo){try{sessionStorage.setItem('fisk.su',JSON.stringify(su))}catch(e){}GS.signIn().then(w=>{me=w.email;names[me]=w.name;if(!su)return;su.signed=true;suRender(0)},err=>{console.warn(err);toast("Couldn't sign in to Google. Try again.");if(su)suRender(0)})}else setTimeout(()=>{if(!su)return;su.signed=true;suRender(0)},700)}
+  else if(b.id==='gpick'){b.disabled=true;GS.pick('folder').then(f=>{if(f&&su){su.parent=f;suRender(0)}},err=>{console.warn(err);toast("Couldn't open Google Drive. Try again.")}).finally(()=>{b.disabled=false})}
+  else if(b.id==='gfind'){b.disabled=true;GS.pick('sheet').then(f=>{if(f&&su){su.pickedSheet=f;suRender(0)}},err=>{console.warn(err);toast("Couldn't open Google Drive. Try again.")}).finally(()=>{b.disabled=false})}
   else if(b.dataset.into!=null){su.path.push(b.dataset.into);su.newf=false;suRender(1)}
   else if(b.dataset.crumb!=null){su.path=su.path.slice(0,+b.dataset.crumb+1);su.newf=false;suRender(-1)}
   else if(b.id==='nfopen'){su.newf=true;suRender(0);$('#nfname').focus()}
@@ -2502,7 +2582,14 @@ function listen(){
 function bootGS(){
   const w=GS.who();if(w){me=w.email;names[me]=w.name}
   const id=localStorage.getItem(SHEET_ID_KEY);
-  if(!id){clearTimeout(timer);setStatus('');setupShown=true;openSetup(false);return}
+  if(!id){
+    clearTimeout(timer);setStatus('');setupShown=true;
+    // back from Google's sign-in page part-way through setup
+    let back=null;try{back=JSON.parse(sessionStorage.getItem('fisk.su')||'null');sessionStorage.removeItem('fisk.su')}catch(e){}
+    if(back&&GS.hasToken()){openSetup(false,back);GS.signIn().then(w2=>{me=w2.email;names[me]=w2.name;if(su){su.signed=true;suRender(0)}},()=>toast("Couldn't finish signing in. Try again."))}
+    else{openSetup(false,back||undefined);if(back&&sessionStorage.getItem('fisk.authErr'))toast('Google sign-in was cancelled')}
+    return;
+  }
   store=SheetStore(id);listen();store.start();
 }
 (async()=>{
