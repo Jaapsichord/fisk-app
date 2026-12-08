@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=5</script>
+<script>window.FISK_VERSION=6</script>
 <style>
 /* installed app: pick up exactly where the phone's own launch screen leaves off */
 @media (display-mode: standalone){.lgsvg{width:200px;margin-top:-24px}.splash.play .lgsvg{animation:none}}
@@ -584,7 +584,7 @@ ul{list-style:none;margin:0;padding:0}
 <section data-view="receipt" hidden>
 <div class="band top"><div class="wrap card">
   <h1 style="font-size:clamp(30px,5cqi,42px)">Scan a receipt</h1>
-  <p class="mutep">Snap or upload a receipt. Claude reads each line, puts it in the right budget, and you check it before anything is logged.</p>
+  <p class="mutep">Snap or upload a receipt. Fisk reads each line, puts it in the right budget, and you check it before anything is logged.</p>
   <p id="noai" class="warn noai" hidden>Receipt reading needs Claude. Open this page in Claude while signed in.</p>
   <label class="drop" id="drop">
     <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 6h36v52l-6-4-6 4-6-4-6 4-6-4-6 4z" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><path d="M21 18h22M21 26h16M21 34h22M21 42h10" stroke="var(--teal)" stroke-width="3" stroke-linecap="round"/></svg>
@@ -625,7 +625,7 @@ ul{list-style:none;margin:0;padding:0}
   <form id="add" autocomplete="off" novalidate>
     <div hidden><input type="radio" name="kind" value="out" checked><input type="radio" name="kind" value="in"><input type="radio" name="kind" value="transfer"></div>
     <div class="step" data-step="choose">
-      <button type="button" class="scanbig" id="pickscan"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8"/></svg></span><span><b>Scan a receipt</b><small>Take a photo and Claude splits it into budgets</small></span></button>
+      <button type="button" class="scanbig" id="pickscan"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8"/></svg></span><span><b>Scan a receipt</b><small>Take a photo and Fisk splits it into budgets</small></span></button>
       <div class="or">or log it yourself</div>
       <div class="kinds">
         <button type="button" class="kindt" data-k="out"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><b>Spent</b><small>Money out</small></button>
@@ -1425,25 +1425,40 @@ file.addEventListener('change',()=>takeFile(file.files[0]));
 drop.addEventListener('drop',e=>{e.preventDefault();takeFile(e.dataTransfer.files[0])});
 $('#stop').onclick=()=>ctl&&ctl.abort();
 $('#read').onclick=async()=>{
-  if(!sample||!rfile)return;
+  if(!rfile)return;
+  if(!sample){
+    $('#read').disabled=true;
+    try{
+      const r=await readReceiptLocal(rfile,t=>{$('#think').textContent=t});
+      showRead({store:r.store,date:r.date,total:r.total==null?null:r.total/100,items:r.items.map(i=>({name:i.name,price:i.pence/100}))});
+      if(!r.items.length)$('#think').textContent="Couldn't pick out any items. Add them below, or try a sharper, flatter photo.";
+    }catch(e){
+      console.warn(e);
+      $('#think').textContent=e&&e.message==='load'?"Couldn't load the receipt reader. It needs signal the first time you use it.":"Couldn't read that receipt. Try a sharper, flatter photo.";
+    }finally{$('#read').disabled=false}
+    return;
+  }
   const prompt='UK shopping receipt photo. Reply with only JSON: {"store":"Tesco","date":"YYYY-MM-DD or null","total":23.45,"items":[{"name":"Milk 4pt","price":1.65}]}. One entry per purchased line, price in pounds after any discount on that line; an unattached discount is its own line with a negative price. Skip payment, change, VAT, points and subtotal lines. Not a receipt: {"error":"reason"}.';
   ctl=new AbortController();$('#read').disabled=true;$('#stop').hidden=false;
   $('#think').textContent='Reading the receipt…';
   try{
     const r=await sample.json(prompt,{images:[rfile],signal:ctl.signal,modelTier:'quick'});
     if(!r||r.error||!Array.isArray(r.items)){$('#think').textContent=(r&&r.error)?"Couldn't read that: "+String(r.error):"Couldn't read that receipt. Try a sharper, flatter photo.";return}
-    const shopName=String(r.store||'');ritems=r.items.map(i=>{const name=String(i.name||'Item').slice(0,80);return {name,pence:Math.round((Number(i.price)||0)*100),cat:guessBudget(name,shopName)}});
-    rtotal=r.total==null||!isFinite(Number(r.total))?null:Math.round(Number(r.total)*100);
-    $('#rstore').value=String(r.store||'').slice(0,60);
-    $('#rdate').value=/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))?r.date:todayStr();
-    $('#racct').innerHTML=acctOpts('Joint Spending Account');
-    $('#think').textContent=`Found ${ritems.length} line${ritems.length===1?'':'s'}. Check them below.`;
-    $('#review').hidden=false;renderReview(true);$('#review').scrollIntoView({behavior:'smooth'});
+    showRead(r);
   }catch(e){
     const c=e&&e.code;
     $('#think').textContent=c==='cancelled'?'Stopped.':c==='not_granted'||c==='sampling_disabled'?'Claude isn’t allowed on this page, so receipts can’t be read here.':c==='rate_limited'?'Claude is busy or you’ve hit a usage limit. Try again in a bit.':c==='image_rejected'?'That image couldn’t be used. Try a JPEG or PNG photo.':'Something went wrong reading it. Try again.';
   }finally{$('#read').disabled=false;$('#stop').hidden=true}
 };
+function showRead(r){
+    const shopName=String(r.store||'');ritems=r.items.map(i=>{const name=String(i.name||'Item').slice(0,80);return {name,pence:Math.round((Number(i.price)||0)*100),cat:guessBudget(name,shopName)}});
+    rtotal=r.total==null||!isFinite(Number(r.total))?null:Math.round(Number(r.total)*100);
+    $('#rstore').value=String(r.store||'').slice(0,60);
+    $('#rdate').value=/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))?r.date:todayStr();
+    $('#racct').innerHTML=acctOpts(ACCTS[0]);
+    $('#think').textContent=`Found ${ritems.length} line${ritems.length===1?'':'s'}. Check them below.`;
+    $('#review').hidden=false;renderReview(true);$('#review').scrollIntoView({behavior:'smooth'});
+}
 function renderReview(force){
   if($('#review').hidden)return;
   const box=$('#items');
@@ -1739,6 +1754,97 @@ async function createHouseholdSheet(name,invites,step){
   step(3);
   await GS.api(SHAPI+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:['Budgets','Accounts','Household','_fisk'].map(t=>({addProtectedRange:{protectedRange:{range:{sheetId:sid(t)},warningOnly:true,description:'Managed by Fisk. Change this in the app so nothing breaks.'}}})).concat(['Budgets','Accounts'].map(bold))})});
   return {id,folder:'My Drive / Fisk'};
+}
+
+
+/* ---------- receipt reading on the phone (free, no account) ----------
+   Tesseract (open-source text recognition) reads the photo inside the browser,
+   then parseReceipt picks out the shop, date, total and the item lines. */
+const STORES=[['tesco','Tesco'],['sainsbury','Sainsbury\'s'],['asda','Asda'],['aldi','Aldi'],['lidl','Lidl'],['morrisons','Morrisons'],['co-op','Co-op'],['coop','Co-op'],['co op','Co-op'],['waitrose','Waitrose'],['marks','M&S'],['m&s','M&S'],['iceland','Iceland'],['boots','Boots'],['superdrug','Superdrug'],['b&q','B&Q'],['b & q','B&Q'],['wickes','Wickes'],['screwfix','Screwfix'],['toolstation','Toolstation'],['homebase','Homebase'],['argos','Argos'],['primark','Primark'],['next','Next'],['shell','Shell'],['esso','Esso'],['texaco','Texaco'],['greggs','Greggs'],['costa','Costa'],['starbucks','Starbucks'],['mcdonald','McDonald\'s'],['home bargains','Home Bargains'],['b&m','B&M'],['poundland','Poundland'],['wilko','Wilko'],['the range','The Range'],['dunelm','Dunelm'],['ikea','IKEA'],['halfords','Halfords'],['pets at home','Pets at Home'],['currys','Currys'],['spar','Spar'],['one stop','One Stop'],['londis','Londis'],['farmfoods','Farmfoods'],['bp ','BP']];
+const SKIP_START=/^(sub ?-?total|total|balance|to pay|amount due|change|cash|card|visa|master ?card|maestro|amex|debit|credit|payment|tendered|vat|tax|items?|no\.? of items|gbp|price|qty)\b/i;
+const SKIP_ANY=/\b(contactless|mastercard|maestro|amex|chip ?& ?pin|auth ?code|merchant|terminal|vat no|reg no|points|tendered|change due|you saved|total savings|savings total|thank you|www\.|tel:?)\b/i;
+const DISC=/\b(clubcard price|nectar price|saving|discount|offer|promo|multibuy|reduced|price cut|coupon|voucher|deal)\b/i;
+function fixNum(s){return String(s).replace(/[Oo]/g,'0').replace(/[lI|]/g,'1').replace(/[Ss](?=\d|$)/g,'5').replace(/,/g,'.').replace(/\s/g,'')}
+function priceAtEnd(line){
+  // a price at the end of the line, maybe with £, a minus sign and a VAT letter after it
+  const m=/(-?)\s*£?\s*(-?)([0-9OolISs]{1,4}\s?[.,]\s?[0-9OolIS]{2})\s*(-)?\s*([A-Z*]{0,2})\s*$/.exec(line);
+  if(!m)return null;
+  const v=parseFloat(fixNum(m[3]));if(!isFinite(v))return null;
+  const neg=!!(m[1]||m[2]||m[4]);
+  return {pence:Math.round(v*100)*(neg?-1:1),start:m.index};
+}
+function parseReceipt(text){
+  const lines=String(text||'').split(/\r?\n/).map(l=>l.replace(/[‘’`]/g,"'").replace(/\s+/g,' ').trim()).filter(Boolean);
+  const low=lines.map(l=>l.toLowerCase());
+  // shop: a known name near the top, otherwise the first wordy line
+  let store='';
+  for(let i=0;i<Math.min(lines.length,12)&&!store;i++){for(const [k,n] of STORES){if((' '+low[i]+' ').includes(k)){store=n;break}}}
+  if(!store){for(const [k,n] of STORES){if(low.some(l=>(' '+l+' ').includes(k))){store=n;break}}}
+  if(!store){const f=lines.slice(0,5).find(l=>/[a-z]{3,}/i.test(l)&&!/\d{3,}/.test(l));store=f?f.replace(/[^a-z0-9&' ]/gi,'').trim().slice(0,40):''}
+  // date
+  let date=null;
+  const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  for(const l of lines){
+    let m=/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/.exec(l);
+    if(m){let y=+m[3];if(y<100)y+=2000;const d=+m[1],mo=+m[2];if(mo>=1&&mo<=12&&d>=1&&d<=31&&y>2000){date=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');break}}
+    m=/\b(\d{1,2})\s?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s?(\d{2,4})\b/i.exec(l);
+    if(m){let y=+m[3];if(y<100)y+=2000;date=y+'-'+String(MON[m[2].toLowerCase()]).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0');break}
+  }
+  // total: the last "total / balance due / to pay" line that has a price
+  let total=null;
+  lines.forEach((l,i)=>{if(/^(total|balance|amount due|to pay|grand total)\b/i.test(l)&&!/\b(sub ?-?total|savings|saved|points|vat)\b/i.test(l)){const p=priceAtEnd(l)||(lines[i+1]&&priceAtEnd(lines[i+1]));if(p&&p.pence>0)total=p.pence}});
+  // items: lines ending in a price, above the total line
+  const end=(()=>{const i=lines.findIndex(l=>/^(sub ?-?total|total|balance|amount due|to pay)\b/i.test(l));return i<0?lines.length:i})();
+  const items=[];
+  for(let i=0;i<end;i++){
+    const l=lines[i];const p=priceAtEnd(l);if(!p)continue;
+    let name=l.slice(0,p.start).replace(/^[\s*#\-]+/,'').replace(/^\d+\s*[x@]\s*/i,'').replace(/\s*[£$]?\s*$/,'').replace(/\s{2,}/g,' ').trim();
+    if(p.pence<0||DISC.test(name)){if(items.length&&!SKIP_ANY.test(name)){const last=items[items.length-1];last.pence=Math.max(0,last.pence-Math.abs(p.pence))}continue}
+    if(SKIP_START.test(name)||SKIP_ANY.test(name))continue;
+    if(/^\d+\s*[x@]/i.test(l)&&items.length&&!/[a-z]{3,}/i.test(name))continue; // "2 x £1.50" detail lines
+    if(!/[a-z]{2,}/i.test(name)){if(!name&&items.length===0)continue;name=name||'Item'}
+    name=name.replace(/[^a-z0-9&%'.,/()+\- ]/gi,'').trim();
+    name=name.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60)||'Item';
+    if(p.pence===0)continue;
+    items.push({name,pence:p.pence});
+  }
+  return {store,date,total,items};
+}
+
+let ocrWorker=null,ocrLoading=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})}
+async function getOcr(progress){
+  if(ocrWorker)return ocrWorker;
+  if(!ocrLoading)ocrLoading=(async()=>{
+    if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+    ocrWorker=await Tesseract.createWorker('eng',1,{logger:m=>{if(ocrProgress&&m&&m.status)ocrProgress(m)}});
+    await ocrWorker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+    return ocrWorker;
+  })().catch(e=>{ocrLoading=null;throw e});
+  return ocrLoading;
+}
+let ocrProgress=null;
+/* tidy the photo first: upright, a sensible size, grey and punchy */
+async function prepPhoto(f){
+  const bmp=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(f));
+  const max=1600,sc=Math.min(1,max/Math.max(bmp.width,bmp.height)),up=Math.max(bmp.width,bmp.height)<900?1.6:1;
+  const w=Math.round(bmp.width*sc*up),h=Math.round(bmp.height*sc*up);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(bmp,0,0,w,h);
+  const d=x.getImageData(0,0,w,h),p=d.data;let lo=255,hi=0;const g=new Uint8ClampedArray(w*h);
+  for(let i=0,j=0;i<p.length;i+=4,j++){const v=p[i]*.299+p[i+1]*.587+p[i+2]*.114;g[j]=v;if(v<lo)lo=v;if(v>hi)hi=v}
+  const span=Math.max(40,hi-lo);
+  for(let i=0,j=0;i<p.length;i+=4,j++){let v=(g[j]-lo)*255/span;v=v<128?v*.8:255-(255-v)*.8;p[i]=p[i+1]=p[i+2]=v}
+  x.putImageData(d,0,0);return c;
+}
+async function readReceiptLocal(f,onStep){
+  ocrProgress=m=>{if(m.status==='recognizing text')onStep('Reading the receipt… '+Math.round((m.progress||0)*100)+'%');else if(/load|initializ/i.test(m.status))onStep('Getting the reader ready (first time only)…')};
+  onStep('Getting the reader ready…');
+  const w=await getOcr();
+  onStep('Tidying the photo…');
+  const img=await prepPhoto(f);
+  const {data}=await w.recognize(img);
+  return parseReceipt(data.text);
 }
 
 /* ---------- connect ---------- */
@@ -2212,7 +2318,7 @@ function bootGS(){
   store=SheetStore(id);listen();store.start();
 }
 (async()=>{
-  const noAI=()=>{document.querySelectorAll('.noai').forEach(n=>n.hidden=false);drop.hidden=true;bdrop.hidden=true};
+  const noAI=()=>{document.querySelectorAll('.noai:not(#noai)').forEach(n=>n.hidden=false);bdrop.hidden=true};
   if(GS){noAI();bootGS();return}
   if(!window.claude||!window.claude.use){goLocal();noAI();return}
   window.claude.use('sample').then(async s=>{
