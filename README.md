@@ -1,6 +1,7 @@
-# Fisk app updates
+# Fisk
 
-This repository publishes live updates for the Fisk Android app.
-`index.html` is the app's page; `version.json` holds its version and signature.
-The app only installs an update if its signature matches Fisk's update key, which is not stored here.
-No household data is ever stored in this repository.
+Fisk is a household budgeting app. This repository hosts it as a web app at
+https://jaapsichord.github.io/fisk-app/ which can be installed to a phone's home screen.
+
+No household data is stored here. Each household's data stays on their own devices
+(and, once connected, in their own Google Sheet).
