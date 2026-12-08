@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=34</script>
+<script>window.FISK_VERSION=35</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -450,16 +450,6 @@ ul{list-style:none;margin:0;padding:0}
 
 <div class="band"><div class="wrap card">
   <div class="h" style="margin:0"><h2>Upcoming payments</h2><button class="link" id="addbill" type="button">+ Add</button></div>
-  <form id="billform" hidden autocomplete="off">
-    <div class="grid">
-      <label>Payment<input id="bname2" maxlength="40" placeholder="Mortgage"></label>
-      <label>Amount (£)<input id="bamt" inputmode="decimal" placeholder="0.00"></label>
-      <label>Day of month<input id="bday" inputmode="numeric" placeholder="1"></label>
-      <label>Paid from<select id="bacct2"></select></label>
-      <label>Budget<select id="bcat"></select></label>
-    </div>
-    <div style="display:flex;gap:8px"><button class="go" style="margin:0;flex:1">Add payment</button><button type="button" class="ghost" id="bcancel2">Cancel</button></div>
-  </form>
   <div id="ibills" style="margin-top:8px"></div>
   <p class="isub" id="ibillnote" style="margin:10px 0 0"></p>
 </div></div>
@@ -530,7 +520,7 @@ ul{list-style:none;margin:0;padding:0}
 .reg .amt{font-weight:700;white-space:nowrap}.reg .amt.in{color:var(--teal)}
 .reg .go1{border:0;border-radius:12px;min-height:42px;padding:0 14px;font-weight:600;background:var(--teal);color:#fff;white-space:nowrap}
 .reg .go1.in{background:var(--track);color:var(--teal)}
-.reg.done{opacity:.55}.reg.done .go1{background:none;color:var(--mute);pointer-events:none}
+.reg.done .go1,.reg.done .amt{opacity:.55}.reg.done .go1{background:none;color:var(--mute);pointer-events:none}
 .regsec{font-size:13px;font-weight:600;color:var(--mute);margin:10px 4px 0;text-transform:uppercase;letter-spacing:.04em}
 .regempty{font-size:14px;color:var(--mute);text-align:center;margin:2px 8px 10px;line-height:1.45}
 .regform{display:grid;gap:12px;padding:14px;margin:8px 0 14px;border:1px solid var(--rule);border-radius:18px;background:var(--field)}
@@ -538,7 +528,14 @@ ul{list-style:none;margin:0;padding:0}
 .rgrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rgmoney{border:1px solid var(--rule);border-radius:12px;background:var(--card);padding-left:10px;font-weight:600}.rgmoney input{border:0;background:none;padding-left:2px}
 .regform input,.regform .fselb{background:var(--card)}
-.rgbtns{display:flex;gap:10px}.rgbtns>*{flex:1;min-height:48px;margin:0}
+#sheet.regmode [data-step=choose]>:not(#regwrap),#sheet.regmode #regwrap>:not(#regform){display:none}
+#sheet.regmode .regform{margin-top:0}
+.reg .t[data-regedit],.bill .t[data-editbill]{cursor:pointer}
+.rgbtns{display:flex;gap:10px}
+.sharel{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--rule);background:var(--field);border-radius:16px;padding:0 8px 0 16px;min-height:56px;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.sharel span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.sharel b{background:var(--teal);color:#fff;border-radius:12px;padding:9px 16px;font-size:15px;font-weight:600}
+.sharel:active b{filter:brightness(.92)}.rgbtns>*{flex:1;min-height:48px;margin:0}
 /* reset */
 .dangerb{width:100%;min-height:50px;border:1.5px solid color-mix(in srgb,var(--claret) 45%,transparent);background:color-mix(in srgb,var(--claret) 8%,transparent);color:var(--claret);font-weight:600;border-radius:14px}
 .dangerb:disabled{opacity:.45}
@@ -637,6 +634,12 @@ ul{list-style:none;margin:0;padding:0}
   <h2>Google Sheet</h2>
   <div id="hhsheet"></div>
 </div></div>
+<div class="band"><div class="wrap card">
+  <h2>Share Fisk</h2>
+  <p class="mutep" style="margin:6px 0 12px;font-size:14px">Send this link to anyone who'd like their own Fisk. They open it in Chrome and choose Install or Add to Home screen.</p>
+  <button type="button" class="sharel" id="sharelink"><span id="shareurl"></span><b>Copy</b></button>
+  <button class="ghost" type="button" id="sharenat" hidden style="margin-top:10px;width:100%">Share…</button>
+</div></div>
 <div class="band" id="resetband"><div class="wrap card">
   <h2>Reset Fisk</h2>
   <p class="mutep" style="margin:6px 0 12px;font-size:14px">Removes your household from this phone and starts again from setup. Your Google Sheet is kept and renamed so nothing is lost.</p>
@@ -714,10 +717,12 @@ ul{list-style:none;margin:0;padding:0}
         <div class="regform" id="regform" hidden>
           <div class="seg rgseg" role="radiogroup" aria-label="Type"><label><input type="radio" name="rgk" value="out" checked><span>Going out</span></label><label><input type="radio" name="rgk" value="in"><span>Coming in</span></label></div>
           <label class="fl">Name<input id="rgname" maxlength="60" placeholder="e.g. Netflix or Salary" autocomplete="off"></label>
-          <div class="rgrow"><label class="fl">Amount<span class="money rgmoney">£<input id="rgamt" inputmode="decimal" placeholder="0.00"></span></label><label class="fl">Day of the month<input id="rgday" type="number" inputmode="numeric" min="1" max="31" placeholder="1"></label></div>
+          <div class="rgrow"><label class="fl">Amount<span class="money rgmoney">£<input id="rgamt" inputmode="decimal" placeholder="0.00"></span></label><label class="fl">How often<select id="rgfreq"><option value="weekly">Every week</option><option value="2weekly">Every 2 weeks</option><option value="4weekly">Every 4 weeks</option><option value="monthly" selected>Every month</option><option value="quarterly">Every 3 months</option><option value="yearly">Every year</option></select></label></div>
+          <label class="fl">Next payment<input id="rgdate" type="date"></label>
           <label class="fl" id="rgcatl">Budget<select id="rgcat"></select></label>
           <label class="fl">Account<select id="rgacct"></select></label>
           <div class="rgbtns"><button type="button" class="ghost" id="rgcancel">Cancel</button><button type="button" class="go" id="rgsave">Save</button></div>
+          <button type="button" class="delb" id="rgdel" hidden style="margin:0">Remove this regular payment</button>
         </div>
       </div>
     </div>
@@ -785,7 +790,7 @@ const acctOpts=sel=>ACCTS.map(a=>`<option${a===sel?' selected':''}>${esc(a)}</op
 const addMonth=(k,n)=>{const [y,m]=k.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 
 const isOut=t=>t.kind!=='in'&&t.kind!=='transfer';
-let snaps={},labels={},plans={goal:null,bills:[]};let catsOpen=false;
+let snaps={},labels={},plans={goal:null,bills:[]},lastUp=[];let catsOpen=false;
 let txs=[],cats=[],start=todayStr().slice(0,7),month=todayStr().slice(0,7),q='';
 let store=null,user=null,sample=null,me='',readOnly=false,loaded=false;const names={};
 
@@ -862,7 +867,7 @@ function stats(mk){
 /* ---------- views ---------- */
 function toTop(){window.scrollTo(0,0);const sc=$('#screen');if(sc)sc.scrollTop=0}
 const VIEWS=['overview','accounts','budgets','history','insights','receipt','household'];
-let curView=null,swapT=0;
+let curView=null,swapT=0,swipeOut=false;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function moveInd(){
   const a=document.querySelector('.tabs a[aria-current=page]'),ind=$('.tabs .ind');
@@ -878,12 +883,13 @@ function route(){
   curView=v;clearTimeout(swapT);
   const clean=el=>el.classList.remove('in-r','in-l','out-l','out-r');
   document.querySelectorAll('[data-view]').forEach(clean);
+  const sw=swipeOut;swipeOut=false;
   const show=()=>{
-    document.querySelectorAll('[data-view]').forEach(x=>x.hidden=x!==nw);
+    document.querySelectorAll('[data-view]').forEach(x=>{x.hidden=x!==nw;x.style.transform=x.style.opacity=x.style.transition=''});
     toTop();render();
     if(dir&&!calm()){void nw.offsetWidth;nw.classList.add(dir>0?'in-r':'in-l');nw.addEventListener('animationend',()=>clean(nw),{once:true})}
   };
-  if(old&&old!==nw&&dir&&!calm()){old.classList.add(dir>0?'out-l':'out-r');swapT=setTimeout(show,140)}else show();
+  if(old&&old!==nw&&dir&&!calm()&&!sw){old.classList.add(dir>0?'out-l':'out-r');swapT=setTimeout(show,140)}else show();
 }
 addEventListener('hashchange',route);
 addEventListener('resize',moveInd);
@@ -1086,12 +1092,32 @@ function nextDue(day,paidMonth){
   if(paidMonth===cur||d<today&&paidMonth!==cur&&false)d=new Date(y,m+1,Math.min(day,dim(y,m+1)));
   return d;
 }
+/* how often a regular payment repeats */
+const FQ={weekly:{label:'Every week',days:7},'2weekly':{label:'Every 2 weeks',days:14},'4weekly':{label:'Every 4 weeks',days:28},monthly:{label:'Every month',months:1},quarterly:{label:'Every 3 months',months:3},yearly:{label:'Every year',months:12}};
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pymd=x=>{const [y,m,d]=String(x).split('-').map(Number);return new Date(y,m-1,d)};
+function billOcc(b,today){
+  const f=FQ[b.freq]||FQ.monthly,A=b.start?pymd(b.start):new Date(2000,0,Math.min(31,Number(b.day)||1)),day=b.start?A.getDate():(Number(b.day)||1);
+  let at,n;
+  if(f.days){at=k=>new Date(A.getFullYear(),A.getMonth(),A.getDate()+k*f.days);n=Math.floor(Math.round((today-A)/864e5)/f.days)}
+  else{const S=f.months;at=k=>{const y=A.getFullYear(),m=A.getMonth()+k*S;return new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate()))};
+    n=Math.floor(((today.getFullYear()-A.getFullYear())*12+today.getMonth()-A.getMonth())/S);if(at(n)>today)n--}
+  return n<0?{o1:null,o2:at(0),o3:at(1)}:{o1:at(n),o2:at(n+1),o3:at(n+2)};
+}
+function billCovered(b,o){
+  const sd=ymd(o),f=FQ[b.freq]||FQ.monthly,h=f.days?Math.floor(f.days/2):f.months*15;
+  if(b.lastDue&&b.lastDue>=sd)return true;
+  if((!b.freq||b.freq==='monthly')&&b.paid===sd.slice(0,7))return true;
+  const lo=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()-h)),hi=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()+h));
+  return txs.some(t=>(b.kind==='in'?t.kind==='in':isOut(t))&&String(t.date)>=lo&&String(t.date)<hi&&pkey(partyOf(t)||t.desc||'')===pkey(b.name));
+}
 function upcoming(){
   const cur=todayStr().slice(0,7),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const list=(plans.bills||[]).map(b=>{
-    const paidTx=txs.some(t=>(b.kind==='in'?t.kind==='in':isOut(t))&&String(t.date).startsWith(cur)&&pkey(partyOf(t))===pkey(b.name));
-    const paid=b.paid===cur||paidTx;
-    const due=nextDue(Number(b.day)||1,paid?cur:null);
+    const {o1,o2,o3}=billOcc(b,t0);let due,paid;
+    if(o1&&!billCovered(b,o1)){due=o1;paid=false}
+    else if(billCovered(b,o2)){due=o3;paid=true}
+    else{due=o2;paid=!!o1}
     return {...b,due,paid,days:Math.round((due-t0)/864e5),manual:true};
   });
   // spot repeating payments: same payee and amount in 2+ of the last 3 months
@@ -1183,15 +1209,13 @@ function renderInsights(){
   $('#iavg').textContent=avg?'Average '+fmt(avg):'';
   $('#imonths').innerHTML=ks.map((k,i)=>`<div class="mbar${i===5?' now':''}"><b>${sp[i]?esc(fmt(sp[i]).replace(/\.\d\d$/,'')):''}</b><div class="col" style="height:${(sp[i]/top*100).toFixed(1)}%"></div><span>${esc(mName(k))}</span></div>`).join('')+(avg?`<div class="avgl" style="bottom:calc(${(avg/top).toFixed(3)} * (100% - 40px) + 20px)"></div>`:'');
   // bills
-  const up=upcoming();
+  const up=upcoming();lastUp=up;
   $('#ibills').innerHTML=up.slice(0,12).map((u,i)=>{
     const when=u.days===0?'Today':u.days===1?'Tomorrow':u.days<0?Math.abs(u.days)+' days late':'In '+u.days+' days';
     const can=!readOnly&&u.manual&&!u.paid&&u.days<=7;
-    return `<div class="bill${u.days<=3&&!u.paid?' soon':''}"><div class="bday"><b>${u.due.getDate()}</b><small>${esc(u.due.toLocaleDateString('en-GB',{month:'short'}))}</small></div><div class="t"><b>${esc(u.name)}${u.manual?'':' <span class="tag">Spotted</span>'}</b><small>${esc(when)}${u.account?' · '+esc(SHORT[u.account]||u.account):''}${u.paid?' · paid this month':''}</small></div><div class="bact"><span class="num" style="font-weight:600">${fmt(u.pence)}</span>${can?`<button class="ghost" type="button" data-paybill="${esc(u.id)}">Paid</button>`:''}${u.manual&&!readOnly?`<button class="x" type="button" data-delbill="${esc(u.id)}" aria-label="Remove ${esc(u.name)}">×</button>`:''}</div></div>`}).join('')||'<p class="isub">No regular payments yet. Add your bills, or they\'ll be spotted once they repeat for two months.</p>';
+    return `<div class="bill${u.days<=3&&!u.paid?' soon':''}"><div class="bday"><b>${u.due.getDate()}</b><small>${esc(u.due.toLocaleDateString('en-GB',{month:'short'}))}</small></div><div class="t"${readOnly?'':` data-editbill="${i}" role="button" tabindex="0"`}><b>${esc(u.name)}${u.manual?'':' <span class="tag">Spotted</span>'}</b><small>${esc(when)}${u.freq&&u.freq!=='monthly'?' · '+esc(FQ[u.freq].label.toLowerCase()):''}${u.account?' · '+esc(SHORT[u.account]||u.account):''}${u.paid?' · logged':''}</small></div><div class="bact"><span class="num" style="font-weight:600${u.kind==='in'?';color:var(--teal)':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span>${can?`<button class="ghost" type="button" data-paybill="${esc(u.id)}">Paid</button>`:''}${u.manual&&!readOnly?`<button class="x" type="button" data-delbill="${esc(u.id)}" aria-label="Remove ${esc(u.name)}">×</button>`:''}</div></div>`}).join('')||'<p class="isub">No regular payments yet. Add your bills, or they\'ll be spotted once they repeat for two months.</p>';
   const due30=up.filter(u=>!u.paid&&u.days>=0&&u.days<=30).reduce((a,u)=>a+(Number(u.pence)||0),0);
   $('#ibillnote').textContent=due30?`${fmt(due30)} due in the next 30 days.`:'';
-  if(!$('#bacct2').options.length)$('#bacct2').innerHTML=acctOpts('Jasper Personal Account');
-  const bc=$('#bcat').value;$('#bcat').innerHTML='<option value="">No budget</option>'+catOpts(bc);
   // movers
   const prev3=mkeys(4).slice(0,3);
   const mv=cats.map(c=>{const now=spentIn(cur,c.id);const avg3=prev3.reduce((a,k)=>a+spentIn(k,c.id,day),0)/3;return {c,now,avg3,diff:now-avg3}})
@@ -1214,17 +1238,14 @@ function renderInsights(){
 }
 $('[data-view="insights"]').addEventListener('click',async e=>{
   const t=e.target;
-  if(t.closest('#addbill')){$('#billform').hidden=!$('#billform').hidden;if(!$('#billform').hidden)$('#bname2').focus();return}
-  if(t.closest('#bcancel2')){$('#billform').hidden=true;return}
+  if(t.closest('#addbill')){if(readOnly)return;openSheet();regFormOpen(true,null,true);return}
   const del=t.closest('[data-delbill]');if(del){const i=plans.bills.findIndex(b=>b.id===del.dataset.delbill);if(i<0)return;const [gone]=plans.bills.splice(i,1);savePlans();renderInsights();toast('Removed '+gone.name,async()=>{plans.bills.splice(i,0,gone);savePlans();renderInsights()});return}
   const pay=t.closest('[data-paybill]');if(pay){const bl=plans.bills.find(b=>b.id===pay.dataset.paybill);if(!bl)return;pay.disabled=true;
-    try{await addTx({date:todayStr(),desc:bl.name,party:bl.name,pence:bl.pence,kind:bl.kind==='in'?'in':'out',cat:bl.kind==='in'?'income':(bl.cat||''),account:bl.account||ACCTS[0],by:me,at:Date.now()});bl.paid=todayStr().slice(0,7);savePlans();renderInsights();toast(`Logged ${fmt(bl.pence)} · ${bl.name}`)}catch(err){fail(err);pay.disabled=false}}
+    const u=lastUp.find(x=>x.id===bl.id);
+    try{await addTx({date:todayStr(),desc:bl.name,party:bl.name,pence:bl.pence,kind:bl.kind==='in'?'in':'out',cat:bl.kind==='in'?'income':(bl.cat||''),account:bl.account||ACCTS[0],by:me,at:Date.now()});if(u)bl.lastDue=ymd(u.due);savePlans();renderInsights();toast(`Logged ${fmt(bl.pence)} · ${bl.name}`)}catch(err){fail(err);pay.disabled=false}return}
+  const ed=t.closest('[data-editbill]');if(ed&&!readOnly){const u=lastUp[+ed.dataset.editbill];if(!u)return;openSheet();regFormOpen(true,u.manual?u:{...u,id:null},true)}
 });
-$('#billform').addEventListener('submit',e=>{e.preventDefault();
-  const name=$('#bname2').value.trim().slice(0,40),p=toP($('#bamt').value),d=parseInt($('#bday').value,10);
-  if(!name){toast('Name the payment');return}if(!(p>0)){toast('Enter the amount');return}if(!(d>=1&&d<=31)){toast('Day of month is 1 to 31');return}
-  plans.bills=(plans.bills||[]).concat({id:'p'+Date.now().toString(36),name,pence:p,day:d,account:$('#bacct2').value,cat:$('#bcat').value});
-  ['bname2','bamt','bday'].forEach(id=>$('#'+id).value='');$('#billform').hidden=true;savePlans();renderInsights();toast('Added '+name)});
+$('#ibills').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-editbill]'))e.target.click()});
 
 /* ---------- history ---------- */
 let hq='',party=null;
@@ -2675,46 +2696,136 @@ function renderRegulars(){
   regItems=outs.concat(ins);
   $('#regwrap').hidden=readOnly;
   const row=(u,i)=>{
-    const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged this month':u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
+    const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged · next '+dd:u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
     const sub=[when,u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
-    return `<div class="reg${u.paid?' done':''}"><div class="t"><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':'Paid'}</button></div>`};
+    return `<div class="reg${u.paid?' done':''}"><div class="t" data-regedit="${i}"><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':'Paid'}</button></div>`};
   const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join('');
   $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')
     ||'<p class="regempty">Nothing here yet. Add the bills and income you get every month, then log them with one tap. Fisk also adds payments it sees repeating.</p>';
 }
 function regKind(){return (document.querySelector('input[name=rgk]:checked')||{}).value||'out'}
-function regFormOpen(on){
-  $('#regform').hidden=!on;$('#regadd').hidden=on;
-  if(on){['rgname','rgamt','rgday'].forEach(id=>$('#'+id).value='');document.querySelector('input[name=rgk][value=out]').checked=true;
-    $('#rgcat').innerHTML=catOpts(cats[0]?cats[0].id:'');$('#rgacct').innerHTML=acctOpts(ACCTS[0]);$('#rgcatl').hidden=false;
-    setTimeout(()=>{$('#regform').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});$('#rgname').focus()},60)}
+let regEdit=null,regOutside=false;
+function regFormOpen(on,b,outside){
+  regEdit=on&&b&&b.id?b.id:null;regOutside=!!(on&&outside);
+  sheet.classList.toggle('regmode',!!on);
+  $('#regform').hidden=!on;$('#regadd').hidden=!!on;$('#rgdel').hidden=!regEdit;
+  if(sIdx===0)$('#stitle').textContent=on?(regEdit?'Edit regular payment':'Add a regular payment'):'Log money';
+  if(!on)return;
+  const k=b&&b.kind==='in'?'in':'out';document.querySelector(`input[name=rgk][value=${k}]`).checked=true;$('#rgcatl').hidden=k==='in';
+  $('#rgname').value=b&&b.name||'';$('#rgamt').value=b&&b.pence?(b.pence/100).toFixed(2):'';
+  $('#rgfreq').value=b&&FQ[b.freq]?b.freq:'monthly';
+  const d=b&&b.due?ymd(b.due):todayStr();$('#rgdate').value=d;$('#rgdate').dataset.orig=d;$('#rgfreq').dataset.orig=$('#rgfreq').value;
+  $('#rgcat').innerHTML=catOpts(b&&b.cat&&b.cat!=='income'?b.cat:(cats[0]?cats[0].id:''));
+  $('#rgacct').innerHTML=acctOpts(b&&ACCTS.includes(b.account)?b.account:ACCTS[0]);
+  const st=$('#regform').closest('.step');st.scrollTop=0;
+  if(!regEdit&&!(b&&b.name))setTimeout(()=>$('#rgname').focus(),380);
 }
+function regDone(){const out=regOutside;regFormOpen(false);if(out)closeSheet();else renderRegulars();try{renderInsights()}catch(e){}}
 $('#regadd').onclick=()=>regFormOpen(true);
-$('#rgcancel').onclick=()=>regFormOpen(false);
+$('#rgcancel').onclick=()=>{if(regOutside)closeSheet();regFormOpen(false)};
 document.querySelectorAll('input[name=rgk]').forEach(r=>r.addEventListener('change',()=>{$('#rgcatl').hidden=regKind()==='in'}));
 $('#rgsave').onclick=()=>{
-  const name=$('#rgname').value.trim().slice(0,60),pence=toP($('#rgamt').value),day=Math.round(+$('#rgday').value||0),kind=regKind();
+  const name=$('#rgname').value.trim().slice(0,60),pence=toP($('#rgamt').value),kind=regKind(),freq=FQ[$('#rgfreq').value]?$('#rgfreq').value:'monthly',date=$('#rgdate').value;
   if(!name){toast('Give it a name');return}
   if(!isFinite(pence)||pence<=0){toast('Enter an amount');return}
-  if(day<1||day>31){toast('Day of the month needs to be 1 to 31');return}
-  const bl={id:'r'+Date.now().toString(36),name,pence,day,kind,account:$('#rgacct').value||ACCTS[0]};
-  if(kind!=='in')bl.cat=$('#rgcat').value||'';
-  plans.bills=(plans.bills||[]).concat([bl]);savePlans();
-  regFormOpen(false);renderRegulars();try{renderInsights()}catch(e){}
-  toast(`Added ${name}`);
+  if(!/^\d{4}-\d\d-\d\d$/.test(date)){toast('Pick the next payment date');return}
+  const ex=regEdit&&(plans.bills||[]).find(x=>x.id===regEdit);
+  let start=date;
+  if(ex&&date===$('#rgdate').dataset.orig&&freq===$('#rgfreq').dataset.orig){
+    const n=new Date(),{o1,o2}=billOcc(ex,new Date(n.getFullYear(),n.getMonth(),n.getDate()));start=ex.start||ymd(o1||o2)}
+  const bl={...(ex||{}),id:ex?ex.id:'r'+Date.now().toString(36),name,pence,kind,freq,start,day:Number(start.slice(8,10)),account:$('#rgacct').value||ACCTS[0]};
+  if(kind==='in')delete bl.cat;else bl.cat=$('#rgcat').value||'';
+  plans.bills=ex?plans.bills.map(x=>x.id===ex.id?bl:x):(plans.bills||[]).concat([bl]);
+  savePlans();regDone();toast(ex?`Saved ${name}`:`Added ${name}`);
+};
+$('#rgdel').onclick=()=>{
+  const i=(plans.bills||[]).findIndex(x=>x.id===regEdit);if(i<0)return;
+  const [gone]=plans.bills.splice(i,1);savePlans();regDone();
+  toast('Removed '+gone.name,()=>{plans.bills.splice(i,0,gone);savePlans();try{renderInsights();renderRegulars()}catch(e){}});
 };
 $('#reghint').onclick=()=>{const st=$('#reghint').closest('.step');st.scrollTo({top:$('#reghint').offsetTop-8,behavior:calm()?'auto':'smooth'})};
 $('#reglist').addEventListener('click',async e=>{
+  const ed=e.target.closest('[data-regedit]');
+  if(ed&&!e.target.closest('[data-reg]')){if(readOnly)return;const u=regItems[+ed.dataset.regedit];if(u)regFormOpen(true,u.manual?u:{...u,id:null},false);return}
   const b=e.target.closest('[data-reg]');if(!b)return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
-  b.disabled=true;const cur=todayStr().slice(0,7);
+  b.disabled=true;
   const t={date:todayStr(),desc:u.name,party:u.name,pence:u.pence,kind:u.kind,cat:u.kind==='in'?'income':(u.cat||''),account:u.account||ACCTS[0],by:me,at:Date.now()};
   try{
     await addTx(t);
-    let bl=null;if(u.manual&&u.id){bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){bl.paid=cur;savePlans()}}
+    let bl=null,prev;if(u.manual&&u.id){bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){prev=bl.lastDue;bl.lastDue=ymd(u.due);savePlans()}}
     closeSheet();
-    toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.paid=null;savePlans()}});
+    toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.lastDue=prev;savePlans()}});
   }catch(err){fail(err);b.disabled=false}
 });
+
+/* ---------- swipes: pages left and right, sheets down to close ---------- */
+(function(){
+  const MAIN=['overview','accounts','budgets','history','insights'],sc=$('#screen');if(!sc)return;
+  const tabFor=v=>document.querySelector(`.tabs a[href="#${v}"]`);
+  let on=false,ax=null,sx=0,sy=0,dx=0,t0=0,sec=null;
+  const skip=el=>el.closest&&el.closest('input,textarea,select,.fselb,.fmenu,[data-noswipe]');
+  sc.addEventListener('touchstart',e=>{
+    on=e.touches.length===1&&MAIN.includes(curView)&&!skip(e.target)&&!document.querySelector('.sheet.open');
+    if(!on)return;ax=null;dx=0;sx=e.touches[0].clientX;sy=e.touches[0].clientY;t0=Date.now();sec=document.querySelector(`[data-view="${curView}"]`);
+  },{passive:true});
+  sc.addEventListener('touchmove',e=>{
+    if(!on)return;const x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;
+    if(ax===null){if(Math.abs(x)<10&&Math.abs(y)<10)return;ax=Math.abs(x)>Math.abs(y)*1.3?'x':'y';if(ax==='y'){on=false;return}}
+    e.preventDefault();dx=x;
+    const i=MAIN.indexOf(curView),j=i+(dx<0?1:-1),edge=j<0||j>=MAIN.length,w=sc.clientWidth||innerWidth;
+    sec.style.transition='none';sec.style.transform=`translateX(${edge?dx*.15:dx*.5}px)`;sec.style.opacity=edge?'':String(Math.max(.4,1-Math.abs(dx)/w));
+    const a=tabFor(MAIN[i]),bb=!edge&&tabFor(MAIN[j]),ind=$('.tabs .ind');
+    if(a&&ind){const p=bb?Math.min(1,Math.abs(dx)/(w*.45)):0,x0=a.offsetLeft,x1=bb?bb.offsetLeft:x0;ind.style.transition='none';ind.style.transform=`translateX(${x0+(x1-x0)*p}px)`}
+  },{passive:false});
+  const end=()=>{
+    if(!on||ax!=='x'){on=false;return}on=false;
+    const i=MAIN.indexOf(curView),j=i+(dx<0?1:-1),w=sc.clientWidth||innerWidth,v=Math.abs(dx)/Math.max(1,Date.now()-t0);
+    const ind=$('.tabs .ind');if(ind)ind.style.transition='';
+    if(j>=0&&j<MAIN.length&&(Math.abs(dx)>w*.25||(Math.abs(dx)>40&&v>.4))){
+      const el=sec;el.style.transition='transform .14s ease-in,opacity .14s ease-in';el.style.transform=`translateX(${dx<0?-w*.35:w*.35}px)`;el.style.opacity='0';
+      swipeOut=true;setTimeout(()=>{location.hash=MAIN[j]},120);
+    }else{
+      sec.style.transition='transform .3s cubic-bezier(.3,.8,.25,1),opacity .3s';sec.style.transform='';sec.style.opacity='';moveInd();
+      const el=sec;setTimeout(()=>{el.style.transition=''},320);
+    }
+  };
+  sc.addEventListener('touchend',end);sc.addEventListener('touchcancel',end);
+
+  function sheetSwipe(sh,close,steps){
+    let on=false,ax=null,sx=0,sy=0,dy=0,dx=0,t0=0;
+    sh.addEventListener('touchstart',e=>{
+      if(e.touches.length!==1||!sh.classList.contains('open')||e.target.closest('.fmenu')){on=false;return}
+      on=true;ax=null;dx=dy=0;sx=e.touches[0].clientX;sy=e.touches[0].clientY;t0=Date.now();
+    },{passive:true});
+    sh.addEventListener('touchmove',e=>{
+      if(!on)return;const x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;
+      if(ax===null){if(Math.abs(x)<10&&Math.abs(y)<10)return;
+        if(Math.abs(y)>=Math.abs(x)){const sc2=e.target.closest('.step,.subody');ax=y>0&&(!sc2||sc2.scrollTop<=0)?'y':'n'}
+        else ax=steps&&!e.target.closest('input[type=range]')?'x':'n';
+        if(ax==='n'){on=false;return}}
+      if(ax==='y'){e.preventDefault();dy=Math.max(0,y);sh.style.transition='none';sh.style.transform=`translateY(${dy}px)`}
+      else dx=x;
+    },{passive:false});
+    const fin=()=>{
+      if(!on)return;on=false;const ms=Math.max(1,Date.now()-t0);
+      if(ax==='y'){sh.style.transition='';sh.style.transform='';if(dy>110||(dy>30&&dy/ms>.5))close()}
+      else if(ax==='x'&&steps&&(Math.abs(dx)>70||(Math.abs(dx)>35&&Math.abs(dx)/ms>.4)))steps(dx<0?1:-1);
+    };
+    sh.addEventListener('touchend',fin);sh.addEventListener('touchcancel',fin);
+  }
+  sheetSwipe(sheet,closeSheet,d=>{if(sheet.classList.contains('regmode')||sIdx===0)return;if(d<0)showStep(sIdx-1,-1);else sNext()});
+  sheetSwipe($('#bsheet'),closeBudget);
+})();
+
+/* ---------- share the app link ---------- */
+const APP_URL=/github\.io$/.test(location.hostname)?location.origin+location.pathname.replace(/index\.html$/,''):'https://jaapsichord.github.io/fisk-app/';
+$('#shareurl').textContent=APP_URL.replace(/^https:\/\//,'');
+$('#sharelink').onclick=async()=>{
+  let ok=false;try{await navigator.clipboard.writeText(APP_URL);ok=true}catch(e){}
+  if(!ok){try{const t=document.createElement('textarea');t.value=APP_URL;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(e){}}
+  toast(ok?'Link copied':'Could not copy. Press and hold the link to copy it.');
+};
+if(navigator.share){$('#sharenat').hidden=false;$('#sharenat').onclick=()=>navigator.share({title:'Fisk',text:'Fisk: a simple shared budget for your household.',url:APP_URL}).catch(()=>{})}
 
 route();
 /* tell the Android app the page started fine (lets it roll back a broken update) */
