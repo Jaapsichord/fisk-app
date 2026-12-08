@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=35</script>
+<script>window.FISK_VERSION=36</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -208,6 +208,16 @@ ul{list-style:none;margin:0;padding:0}
 .t details{font-size:13px;color:var(--mute)}.t summary{cursor:pointer}.t details div{display:flex;justify-content:space-between;gap:10px}
 .a{font-weight:700}.a.in{color:var(--teal)}
 .mutep{color:var(--mute)}
+.psplit{margin-top:12px}
+.psbar{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;background:var(--track)}
+.psbar i{display:block;min-width:4px}
+.free{background:var(--teal)}.p0{background:#c9a227}.p1{background:#8a6bbf}.p2{background:#d9734e}.p3{background:#4f8fbf}
+.psrows{display:grid;gap:4px;margin-top:10px;font-size:14px}
+.psrows>div{display:flex;justify-content:space-between;gap:10px}.psrows span{display:flex;align-items:center;gap:8px;color:var(--mute);min-width:0}
+.psrows b{font-weight:600}.psrows b.neg{color:var(--claret)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.pswarn{margin:8px 0 0;font-size:13px;color:var(--claret)}
+.row .rv small.pot{color:var(--mute)}
 .foot{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:18px;font-size:14px;color:var(--mute)}
 </style>
 <section data-view="overview">
@@ -223,7 +233,7 @@ ul{list-style:none;margin:0;padding:0}
   <div class="figs">
       <div><span>Came in</span><b class="num" id="fin">£0.00</b></div>
       <div><span>Budgeted</span><b class="num" id="fbud">£0.00</b></div>
-      <div><span>Carried over</span><b class="num" id="fcar">£0.00</b></div>
+      <div><span>In pots</span><b class="num" id="fcar">£0.00</b></div>
       <div><span>Spent</span><b class="num" id="fout">£0.00</b></div>
   </div>
   <p class="status" id="status" role="status">Connecting to your shared budget…</p>
@@ -236,6 +246,12 @@ ul{list-style:none;margin:0;padding:0}
 <section class="band"><div class="wrap card">
   <div class="h"><h2>Where it's going</h2><a class="link" href="#budgets">Edit budgets</a></div>
   <div id="cats"></div>
+</div></section>
+
+<section class="band" id="potsec" hidden><div class="wrap card">
+  <div class="h"><h2>Pots</h2><span class="mutep num" id="potsum" style="font-size:14px"></span></div>
+  <p class="mutep" style="margin:2px 0 4px;font-size:14px">Compound budgets. What you don't spend builds up here, kept out of your monthly budget.</p>
+  <div id="pots"></div>
 </div></section>
 
 <section class="band"><div class="wrap card">
@@ -427,6 +443,7 @@ ul{list-style:none;margin:0;padding:0}
     <span class="ibig num" id="isave">—</span>
     <span class="isub" id="isavesub"></span>
   </div>
+  <div id="isplit"></div>
   <div class="ifigs"><div><span>Put aside this month</span><b class="num" id="iput">£0.00</b></div><div><span>Set aside in compound budgets</span><b class="num" id="ipots">£0.00</b></div></div>
   <div class="irow2" style="margin-top:18px"><span id="isvgt">Savings over the last 2 years</span><span id="isvgc" class="num"></span></div>
   <div class="sfig"><svg id="isvg" role="img" aria-label="Savings balance over the last two years"></svg></div>
@@ -750,7 +767,7 @@ ul{list-style:none;margin:0;padding:0}
       <label class="amtwrap" style="padding:6px 0 10px"><span class="cur">£</span><input id="blimit" inputmode="decimal" placeholder="0.00" aria-label="Monthly amount"></label>
       <div class="flab">Comes out of</div>
       <div class="opts" id="bacct" style="margin-top:0"></div>
-      <label class="switch" style="margin-top:18px"><span><b>Compound</b><small>Unspent money, or an overspend, carries into next month. Off: it starts fresh each month.</small></span><input type="checkbox" id="broll" aria-label="Compound"></label>
+      <label class="switch" style="margin-top:18px"><span><b>Compound pot</b><small>Unspent money, or an overspend, builds up in a pot and stays out of your monthly budget. Keep it in savings by choosing your savings account above. Off: it starts fresh each month.</small></span><input type="checkbox" id="broll" aria-label="Compound"></label>
       <button type="button" class="delb" id="bdel">Delete this budget</button>
     </div>
     <div class="sfoot"><button class="go" type="submit" id="bsave">Save</button></div>
@@ -853,6 +870,16 @@ async function resolveNames(){
 }
 const catOpts=sel=>cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('');
 
+/* compound budgets are pots: what's in each one right now */
+function potsNow(){const st=stats(todayStr().slice(0,7));return st.filter(x=>x.c.roll).map(x=>({c:x.c,bal:x.avail-x.spent}))}
+function potSplitHtml(a,bal){
+  const ps=potsNow().filter(x=>x.c.account===a&&x.bal>0);if(!ps.length)return '';
+  const inPots=ps.reduce((t,x)=>t+x.bal,0),free=bal==null?null:bal-inPots;
+  const tot=Math.max(1,(free>0?free:0)+inPots),seg=(v,cl)=>`<i class="${cl}" style="flex:${(v/tot*1000).toFixed(0)}"></i>`;
+  return `<div class="psplit">${bal!=null?`<div class="psbar">${free>0?seg(free,'free'):''}${ps.map((x,i)=>seg(x.bal,'p'+(i%4))).join('')}</div>`:''}
+    <div class="psrows">${bal!=null?`<div><span><i class="dot free"></i>${free<0?'Short of your pots':'Free savings'}</span><b class="num${free<0?' neg':''}">${fmt(Math.abs(free))}</b></div>`:''}${ps.map((x,i)=>`<div><span><i class="dot p${i%4}"></i>${esc(x.c.name)} pot</span><b class="num">${fmt(x.bal)}</b></div>`).join('')}</div>
+    ${free<0?`<p class="pswarn">Your pots add up to more than this account holds. Top it up by ${fmt(-free)} or check the balance.</p>`:''}</div>`;
+}
 /* per-budget figures for a month, with compound carry-over from the start month */
 function stats(mk){
   const sp={};
@@ -942,6 +969,7 @@ function renderAccounts(){
       return `<div class="acard" data-a="${esc(a)}"><h3>${esc(a)}</h3>
         <div class="abig num${!r?' none':r.bal<0?' neg':''}">${r?fmt(r.bal):'Not set yet'}</div>
         <small>${r?`${fmt(r.s.pence)} on ${esc(when)}${r.inn||r.out?` · +${fmt(r.inn)} −${fmt(r.out)} since`:' · nothing logged since'}`:'Type the balance from your banking app, or use a screenshot below.'}</small>
+        ${potSplitHtml(a,r?r.bal:null)}
         ${readOnly?'':`<form class="aset"><input inputmode="decimal" placeholder="Real balance £" aria-label="Real balance for ${esc(a)}"><button class="ghost">Set</button></form>`}</div>`}).join('');
   }
   const known=ACCTS.filter(a=>b[a]);
@@ -1010,13 +1038,13 @@ function renderOverview(){
   $('#today').hidden=isNow;
   const mt=txs.filter(t=>String(t.date||'').startsWith(month));
   const inc=mt.filter(t=>t.kind==='in').reduce((a,t)=>a+(Number(t.pence)||0),0);
-  const spent=mt.filter(isOut).reduce((a,t)=>a+(Number(t.pence)||0),0);
-  const st=stats(month);
-  const budget=st.reduce((a,s)=>a+(s.c.limit||0),0),carry=st.reduce((a,s)=>a+s.carry,0);
-  const base=budget+carry,left=base-spent;
+  const stAll=stats(month),st=stAll.filter(x=>!x.c.roll),pots=stAll.filter(x=>x.c.roll),potIds=new Set(pots.map(x=>x.c.id));
+  const spent=mt.filter(t=>isOut(t)&&!potIds.has(t.cat)).reduce((a,t)=>a+(Number(t.pence)||0),0);
+  const budget=st.reduce((a,s)=>a+(s.c.limit||0),0),base=budget,left=base-spent;
+  const inPots=pots.reduce((a,x)=>a+Math.max(0,x.avail-x.spent),0);
   $('#left').textContent=fmt(left);$('#left').classList.toggle('neg',left<0);
-  $('#leftlab').textContent=!cats.length?'Add budgets to see what’s left':'of '+fmt(base)+(carry?` incl. ${fmt(carry)} carried over`:'');
-  $('#fin').textContent=fmt(inc);$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(carry);$('#fout').textContent=fmt(spent);
+  $('#leftlab').textContent=!cats.length?'Add budgets to see what’s left':!st.length?'No monthly budgets yet':'of '+fmt(base)+' monthly budgets';
+  $('#fin').textContent=fmt(inc);$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);$('#fout').textContent=fmt(spent);
   const pct=base>0?Math.min(1,spent/base):(spent?1:0);
   $('#rf').setAttribute('stroke-dasharray',(pct*314.16).toFixed(1)+' 314.16');
   $('#rp').textContent=Math.round(base>0?spent/base*100:0)+'%';
@@ -1026,6 +1054,13 @@ function renderOverview(){
 
   const rows=st.slice().sort((a,b)=>b.spent-a.spent||b.avail-a.avail);
   const unc=mt.filter(t=>isOut(t)&&!cats.some(c=>c.id===t.cat)).reduce((a,t)=>a+(Number(t.pence)||0),0);
+  const potRow=({c,avail,spent:s})=>{
+    const bal=avail-s,w=avail>0?Math.min(100,s/avail*100):(s?100:0);
+    const sub=`<span class="num">+${fmt(c.limit||0)} a month</span>`+(s?`<span class="num">${fmt(s)} spent this month</span>`:'')+`<span>${esc(SHORT[c.account]||c.account)}</span>`;
+    return `<div class="row${bal<0?' over':''}"><div class="rl"><div><div class="rn">${esc(c.name)}</div><div class="rs">${sub}</div></div><div class="rv"><b class="num">${fmt(Math.abs(bal))}</b><small>${bal<0?'over':'in the pot'}</small></div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`};
+  $('#potsec').hidden=!pots.length;
+  $('#pots').innerHTML=pots.slice().sort((a,b)=>(b.avail-b.spent)-(a.avail-a.spent)).map(potRow).join('');
+  $('#potsum').textContent=pots.length?fmt(inPots)+' saved up':'';
   const rowHtml=rows.map(({c,carry,avail,spent:s})=>{
     const w=avail>0?Math.min(100,s/avail*100):(s?100:0);
     const cls=avail>0?(s>avail?'over':''):(s?'over':'nolim');
@@ -1188,7 +1223,8 @@ function renderInsights(){
   // savings
   const b=balances()[SAVE];
   $('#isave').textContent=b?fmt(b.bal):'Not set';
-  $('#isavesub').textContent=b?'in your Saving Account':'Set your Saving Account balance on the Accounts page';
+  $('#isavesub').textContent=b?'in your '+SAVE:'Set your '+SAVE+' balance on the Accounts page';
+  $('#isplit').innerHTML=potSplitHtml(SAVE,b?b.bal:null);
   $('#iput').textContent=fmt(savedIn(cur));
   const st=stats(cur);$('#ipots').textContent=fmt(st.filter(x=>x.c.roll).reduce((a,x)=>a+Math.max(0,x.avail-x.spent),0));
   const ks=mkeys(6);
@@ -1198,7 +1234,7 @@ function renderInsights(){
   const spent=spentIn(cur),fixedSpent=txs.filter(t=>isOut(t)&&String(t.date).startsWith(cur)&&fixed.has(pkey(partyOf(t)))).reduce((a,t)=>a+(Number(t.pence)||0),0);
   const stillDue=up0.filter(u=>!u.paid&&u.due.getMonth()===now.getMonth()&&u.due.getFullYear()===now.getFullYear()).reduce((a,u)=>a+(Number(u.pence)||0),0);
   const pace=Math.round(spent+(spent-fixedSpent)/day*(dim-day)+stillDue),last=addMonth(cur,-1),lastSame=spentIn(last,null,day);
-  const budget=st.reduce((a,x)=>a+x.avail,0);
+  const budget=st.reduce((a,x)=>a+(x.c.roll?(x.c.limit||0):x.avail),0);
   $('#ispent').textContent=fmt(spent);$('#ipace').textContent=fmt(pace);
   const vs=$('#ivs');if(lastSame){const p=(spent-lastSame)/lastSame*100;vs.textContent=(p>0?'+':'')+p.toFixed(0)+'%';vs.className='num '+(p>0?'up':'down')}else{vs.textContent='—';vs.className='num'}
   const withB=st.filter(x=>x.avail>0),ok=withB.filter(x=>x.spent<=x.avail*Math.min(1,(day/dim)+0.15)).length;
