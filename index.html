@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=40</script>
+<script>window.FISK_VERSION=41</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -897,7 +897,7 @@ function potSplitHtml(a,bal){
   const inPots=ps.reduce((t,x)=>t+x.bal,0),free=bal==null?null:bal-inPots;
   const tot=Math.max(1,(free>0?free:0)+inPots),seg=(v,cl)=>`<i class="${cl}" style="flex:${(v/tot*1000).toFixed(0)}"></i>`;
   return `<div class="psplit">${bal!=null?`<div class="psbar">${free>0?seg(free,'free'):''}${ps.map((x,i)=>seg(x.bal,'p'+(i%4))).join('')}</div>`:''}
-    <div class="psrows">${bal!=null?`<div><span><i class="dot free"></i>${free<0?'Short of your pots':'Free savings'}</span><b class="num${free<0?' neg':''}">${fmt(Math.abs(free))}</b></div>`:''}${ps.map((x,i)=>`<div><span><i class="dot p${i%4}"></i>${esc(x.c.name)} pot</span><b class="num">${fmt(x.bal)}</b></div>`).join('')}</div>
+    <div class="psrows">${bal!=null?`<div><span><i class="dot free"></i>${free<0?'Short of your pots':'Free savings'}</span><b class="num${free<0?' neg':''}">${fmt(Math.abs(free))}</b></div>`:''}${ps.map((x,i)=>`<div><span><i class="dot p${i%4}"></i>${esc(x.c.name)}</span><b class="num">${fmt(x.bal)}</b></div>`).join('')}</div>
     ${free<0?`<p class="pswarn">Your pots add up to more than this account holds. Top it up by ${fmt(-free)} or check the balance.</p>`:''}</div>`;
 }
 /* per-budget figures for a month, with compound carry-over from the start month */
