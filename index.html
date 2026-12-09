@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=53</script>
+<script>window.FISK_VERSION=55</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -151,6 +151,11 @@ html,body{height:100%;overflow:hidden}
 .inrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--rule)}
 .inrow:first-child{border-top:0}.inrow b{font-weight:600;overflow-wrap:anywhere}.inrow .num{color:var(--teal);font-weight:700}
 .inrow small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.axr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0;border-top:1px solid var(--rule)}
+.axr:first-child{border-top:0}.axr b{font-weight:600;overflow-wrap:anywhere}.axr .amt{font-weight:700;text-align:right;white-space:nowrap}.axr .amt.in{color:var(--teal)}
+.axr small{color:var(--mute);font-size:13px}.axr .bal{text-align:right;white-space:nowrap}
+.axr.chk{background:var(--field);border-radius:12px;padding:10px 12px;border-top:0;margin:4px 0}.axr.chk b{font-weight:600;color:var(--mute)}
+.acard{cursor:pointer}.acard h3::after{content:' ›';color:var(--teal)}
 .intot{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid var(--rule);padding-top:12px;margin-top:4px}
 .pfopt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:54px;padding:0 16px;margin-top:8px;border:1px solid var(--rule);border-radius:16px;background:var(--field);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
 .pfopt{text-align:left;padding:10px 16px}.pfopt[aria-pressed=true]{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,var(--field))}
@@ -806,6 +811,11 @@ ul{list-style:none;margin:0;padding:0}
   </form>
 </div>
 <div class="sbg" id="bsbg" hidden></div>
+<div class="rsbg" id="acbg" hidden></div>
+<div class="rsdlg" id="acdlg" role="dialog" aria-modal="true" aria-labelledby="actitle" hidden>
+  <div class="h" style="margin:0"><h2 id="actitle" style="margin:0">Account</h2><button class="x" type="button" id="acx" aria-label="Close">×</button></div>
+  <div id="acbody"></div>
+</div>
 <div class="rsbg" id="inbg" hidden></div>
 <div class="rsdlg" id="indlg" role="dialog" aria-modal="true" aria-labelledby="intitle" hidden>
   <div class="h" style="margin:0"><h2 id="intitle" style="margin:0">Money in</h2><button class="x" type="button" id="inx" aria-label="Close">×</button></div>
@@ -1029,13 +1039,16 @@ function render(){
 }
 
 /* ---------- balances and corrections ---------- */
+const afterSnap=(t,s)=>t.at?(t.at>(s.at||0)&&String(t.date)>=String(s.date)):String(t.date)>String(s.date);
+/* what an entry does to an account's balance, in pence */
+const effOn=(t,a)=>{const v=Number(t.pence)||0;if(t.kind==='transfer')return (t.to===a?v:0)-(t.from===a?v:0);if(t.account!==a)return 0;return t.kind==='in'?v:-v};
 function balances(){
   const out={};
   ACCTS.forEach(a=>{
     const s=snaps[a];if(!s){out[a]=null;return}
     let p=Number(s.pence)||0,inn=0,o=0;
     txs.forEach(t=>{
-      if(!((t.at||0)>(s.at||0)&&String(t.date)>=String(s.date)))return;
+      if(!afterSnap(t,s))return;
       const v=Number(t.pence)||0;
       if(t.kind==='transfer'){if(t.from===a)o+=v;if(t.to===a)inn+=v}
       else if(t.account===a){if(t.kind==='in')inn+=v;else o+=v}
@@ -1370,10 +1383,11 @@ function upcoming(){
 /* savings balance at the end of each of the last 24 months */
 let saveSer=[];
 function saveSeries(){
-  const s=snaps[SAVE],eff=t=>{const p=Number(t.pence)||0;if(t.kind==='transfer')return (t.to===SAVE?p:0)-(t.from===SAVE?p:0);if(t.account!==SAVE)return 0;return t.kind==='in'?p:-p};
+  const s=snaps[SAVE],eff=t=>effOn(t,SAVE);
   const today=todayStr(),[ty,tm,td]=today.split('-').map(Number),start=(ty-2)+'-'+pad(tm)+'-'+pad(td);
-  const rel=txs.filter(t=>eff(t)!==0).map(t=>({d:String(t.date),e:eff(t)}));
-  const balAt=d=>{let v;if(s){const sd=String(s.date);v=Number(s.pence)||0;rel.forEach(r=>{if(r.d>sd&&r.d<=d)v+=r.e;else if(r.d>d&&r.d<=sd)v-=r.e})}else v=rel.filter(r=>r.d<=d).reduce((a,r)=>a+r.e,0);return v};
+  const rel=txs.filter(t=>eff(t)!==0).map(t=>({d:String(t.date),e:eff(t),after:s?afterSnap(t,s):true}));
+  // balance at the end of day d: start from the checked balance, add what came after it up to d, take back what came before it but after d
+  const balAt=d=>{let v;if(s){const sd=String(s.date);v=Number(s.pence)||0;rel.forEach(r=>{if(r.after&&r.d<=d)v+=r.e;else if(!r.after&&r.d>d&&r.d<=sd)v-=r.e})}else v=rel.filter(r=>r.d<=d).reduce((a,r)=>a+r.e,0);return v};
   const days=[...new Set(rel.map(r=>r.d).filter(d=>d>start&&d<=today))].sort();
   const pts=[{d:start,v:balAt(start)}];
   days.forEach(d=>pts.push({d,v:balAt(d)}));
@@ -1428,13 +1442,14 @@ function renderInsights(){
   saveSer=saveSeries();drawSave();
   // this month
   const up0=upcoming(),fixed=new Set(up0.map(u=>pkey(u.name)));
-  const spent=spentIn(cur),fixedSpent=txs.filter(t=>isOut(t)&&String(t.date).startsWith(cur)&&fixed.has(pkey(partyOf(t)))).reduce((a,t)=>a+(Number(t.pence)||0),0);
-  const stillDue=up0.filter(u=>u.kind!=='in'&&u.kind!=='move'&&!u.paid&&u.due.getMonth()===now.getMonth()&&u.due.getFullYear()===now.getFullYear()).reduce((a,u)=>a+(Number(u.pence)||0),0);
-  const pace=Math.round(spent+(spent-fixedSpent)/day*(dim-day)+stillDue),last=addMonth(cur,-1),lastSame=spentIn(last,null,day);
-  const budget=st.reduce((a,x)=>a+(x.c.roll?(x.c.limit||0):x.avail),0);
+  const potIds=new Set(cats.filter(c=>c.roll).map(c=>c.id)),mainIn=(mk,upto)=>txs.filter(t=>isOut(t)&&!potIds.has(t.cat)&&String(t.date).startsWith(mk)&&(!upto||Number(String(t.date).slice(8,10))<=upto)).reduce((a,t)=>a+(Number(t.pence)||0),0);
+  const spent=mainIn(cur),fixedSpent=txs.filter(t=>isOut(t)&&!potIds.has(t.cat)&&String(t.date).startsWith(cur)&&fixed.has(pkey(partyOf(t)))).reduce((a,t)=>a+(Number(t.pence)||0),0);
+  const stillDue=up0.filter(u=>u.kind!=='in'&&u.kind!=='move'&&!potIds.has(u.cat)&&!u.paid&&u.due.getMonth()===now.getMonth()&&u.due.getFullYear()===now.getFullYear()).reduce((a,u)=>a+(Number(u.pence)||0),0);
+  const pace=Math.round(spent+(spent-fixedSpent)/day*(dim-day)+stillDue),last=addMonth(cur,-1),lastSame=mainIn(last,day);
+  const budget=st.reduce((a,x)=>a+(x.c.roll?0:x.avail),0);
   $('#ispent').textContent=fmt(spent);$('#ipace').textContent=fmt(pace);
   const vs=$('#ivs');if(lastSame){const p=(spent-lastSame)/lastSame*100;vs.textContent=(p>0?'+':'')+p.toFixed(0)+'%';vs.className='num '+(p>0?'up':'down')}else{vs.textContent='—';vs.className='num'}
-  const withB=st.filter(x=>x.avail>0),ok=withB.filter(x=>x.spent<=x.avail*Math.min(1,(day/dim)+0.15)).length;
+  const withB=st.filter(x=>!x.c.roll&&x.avail>0),ok=withB.filter(x=>x.spent<=x.avail*Math.min(1,(day/dim)+0.15)).length;
   $('#itrack').textContent=withB.length?`${ok} of ${withB.length}`:'—';
   $('#ipacenote').textContent=!spent?'Nothing spent yet this month.':budget?(pace>budget?`At this pace you'd go ${fmt(pace-budget)} over this month's budget.`:`At this pace you'd finish ${fmt(budget-pace)} under budget.`):'';
   // months chart
@@ -1523,14 +1538,15 @@ function renderHistory(){
     $('#htx').innerHTML=hits.slice(0,200).map(txLine).join('')||'<li class="mutep" style="display:block">No payments match.</li>';
   }
   const mm={};
-  txs.forEach(t=>{const k=String(t.date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(k))return;const r=mm[k]||(mm[k]={out:0,inn:0,n:0});r.n++;if(t.kind==='in')r.inn+=Number(t.pence)||0;else if(isOut(t))r.out+=Number(t.pence)||0});
+  const potIds=new Set(cats.filter(c=>c.roll).map(c=>c.id));
+  txs.forEach(t=>{const k=String(t.date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(k))return;const r=mm[k]||(mm[k]={out:0,inn:0,n:0,main:0});r.n++;if(t.kind==='in')r.inn+=Number(t.pence)||0;else if(isOut(t)){r.out+=Number(t.pence)||0;if(!potIds.has(t.cat))r.main+=Number(t.pence)||0}});
   const keys=Object.keys(mm).sort().reverse();
   $('#mnone').hidden=keys.length>0;
   $('#months').innerHTML=keys.map(k=>{
-    const r=mm[k],st=stats(k),base=st.reduce((a,x)=>a+x.avail,0),over=base>0&&r.out>base;
+    const r=mm[k],base=cats.filter(c=>!c.roll).reduce((a,c)=>a+(c.limit||0),0),over=base>0&&r.main>base;
     const [y,m]=k.split('-').map(Number);
-    const w=base>0?Math.min(100,r.out/base*100):0;
-    return `<button class="mrow${over?' row over':''}" data-m="${k}"><b>${esc(new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</b><span class="num">${fmt(r.out)} spent</span><small>${r.n} entr${r.n===1?'y':'ies'}${r.inn?' · '+fmt(r.inn)+' in':''}</small><small class="num">${base?(over?fmt(r.out-base)+' over':fmt(base-r.out)+' under'):''}</small>${base?`<div class="bar"><i style="width:${w.toFixed(1)}%"></i></div>`:''}</button>`}).join('');
+    const w=base>0?Math.min(100,r.main/base*100):0;
+    return `<button class="mrow${over?' row over':''}" data-m="${k}"><b>${esc(new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</b><span class="num">${fmt(r.out)} spent</span><small>${r.n} entr${r.n===1?'y':'ies'}${r.inn?' · '+fmt(r.inn)+' in':''}</small><small class="num">${base?(over?fmt(r.main-base)+' over':fmt(base-r.main)+' under'):''}</small>${base?`<div class="bar"><i style="width:${w.toFixed(1)}%"></i></div>`:''}</button>`}).join('');
 }
 $('#hq').addEventListener('input',e=>{hq=e.target.value;renderHistory()});
 $('#pchips').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;party=b.dataset.p;toTop();renderHistory();$('#pdetail').classList.add('in-r');setTimeout(()=>$('#pdetail').classList.remove('in-r'),320)});
@@ -2928,6 +2944,26 @@ $('#finbtn').onclick=()=>{
     :'<p class="mutep">Nothing has come in this month yet.</p>';
   dlgOpen('in');
 };
+function openAcct(a){
+  const s=snaps[a],list=txs.filter(t=>effOn(t,a)!==0).map(t=>({t,e:effOn(t,a),after:s?afterSnap(t,s):true}))
+    .sort((x,y)=>String(x.t.date).localeCompare(String(y.t.date))||(x.t.at||0)-(y.t.at||0));
+  // running balance: forward from the checked balance for later entries, backward for earlier ones
+  const base=s?Number(s.pence)||0:0;
+  let run=base;list.filter(r=>r.after).forEach(r=>{run+=r.e;r.bal=run});
+  run=base;list.filter(r=>!r.after).reverse().forEach(r=>{r.bal=run;run-=r.e});
+  const rows=list.slice().reverse(),dl=d=>{const [y,m,dd]=String(d).split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:y===new Date().getFullYear()?undefined:'numeric'})};
+  let html='',chkDone=!s;
+  rows.forEach(r=>{
+    if(!chkDone&&!r.after){chkDone=true;html+=`<div class="axr chk"><b>Balance checked ${esc(dl(s.date))}</b><span class="bal num">${fmt(base)}</span></div>`}
+    const what=r.t.kind==='transfer'?(r.e>0?'from '+(SHORT[r.t.from]||r.t.from):'to '+(SHORT[r.t.to]||r.t.to)):catName(r.t.cat)||'';
+    html+=`<div class="axr"><b>${esc(r.t.desc||partyOf(r.t)||'Entry')}</b><span class="amt num${r.e>0?' in':''}">${r.e>0?'+':'−'}${fmt(Math.abs(r.e))}</span><small>${esc([dl(r.t.date),what].filter(Boolean).join(' · '))}</small><small class="bal num">${s?'Balance ':'Running '}${fmt(r.bal)}</small></div>`});
+  if(!chkDone)html+=`<div class="axr chk"><b>Balance checked ${esc(dl(s.date))}</b><span class="bal num">${fmt(base)}</span></div>`;
+  $('#actitle').textContent=a;
+  $('#acbody').innerHTML=(list.length||s?`<div class="inlist">${html}</div>`:'<p class="mutep">Nothing logged with this account yet.</p>')+(!s&&list.length?'<p class="mutep" style="font-size:13px;margin:10px 0 0">Set a real balance to see the true balance after each entry.</p>':'');
+  dlgOpen('ac');
+}
+$('#accts').addEventListener('click',e=>{if(e.target.closest('form,input,button'))return;const c=e.target.closest('.acard');if(c)openAcct(c.dataset.a)});
+$('#acx').onclick=()=>dlgClose('ac');$('#acbg').onclick=()=>dlgClose('ac');
 $('#inx').onclick=()=>dlgClose('in');$('#inbg').onclick=()=>dlgClose('in');
 let pfAcc='';
 function openPotFrom(acc){
