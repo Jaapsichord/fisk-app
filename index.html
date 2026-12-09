@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=43</script>
+<script>window.FISK_VERSION=45</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -558,12 +558,15 @@ ul{list-style:none;margin:0;padding:0}
 .reghint i{width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);animation:regNudge 1.6s ease-in-out 2}
 @keyframes regNudge{50%{transform:translateY(2px) rotate(45deg)}}
 .reglist{display:grid;gap:8px;padding:4px 0 14px}
-.reg{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border:1px solid var(--rule);border-radius:18px;background:var(--field)}
-.reg .t{flex:1;min-width:0}.reg .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reg .t small{color:var(--mute);font-size:13px}
-.reg .amt{font-weight:700;white-space:nowrap}.reg .amt.in{color:var(--teal)}
-.reg .go1{border:0;border-radius:12px;min-height:42px;padding:0 14px;font-weight:600;background:var(--teal);color:#fff;white-space:nowrap}
-.reg .go1.in{background:var(--track);color:var(--teal)}
-.reg.done .go1,.reg.done .amt{opacity:.55}.reg.done .go1{background:none;color:var(--mute);pointer-events:none}
+.reg{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;width:100%;padding:14px 16px;border:1px solid var(--rule);border-radius:18px;background:var(--field);color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .3s,border-color .3s,transform .12s}
+.reg:active{transform:scale(.98)}
+.reg b{font-size:16px;font-weight:600;overflow-wrap:anywhere;line-height:1.3}
+.reg small{grid-column:1/-1;color:var(--mute);font-size:13px;line-height:1.35}
+.reg .amt{font-weight:700;white-space:nowrap;font-size:16px}.reg .amt.in{color:var(--teal)}
+.reg .tick{display:none}
+.reg.done{background:color-mix(in srgb,var(--teal) 16%,var(--field));border-color:color-mix(in srgb,var(--teal) 45%,transparent);cursor:default}
+.reg.done .amt{color:var(--teal)}.reg.done .tick{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;margin-right:6px;vertical-align:2px}
+.reg.flash{animation:regFlash .5s ease}@keyframes regFlash{40%{transform:scale(1.02)}}
 .regsec{font-size:13px;font-weight:600;color:var(--mute);margin:10px 4px 0;text-transform:uppercase;letter-spacing:.04em}
 .regempty{font-size:14px;color:var(--mute);text-align:center;margin:2px 8px 10px;line-height:1.45}
 .regform{display:grid;gap:12px;padding:14px;margin:8px 0 14px;border:1px solid var(--rule);border-radius:18px;background:var(--field)}
@@ -756,7 +759,7 @@ ul{list-style:none;margin:0;padding:0}
         <button type="button" class="kindt" data-k="transfer"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg><b>Moved</b><small>Between accounts</small></button>
       </div>
       <div id="regwrap">
-        <button type="button" class="reghint" id="reghint"><span>Regular payments</span><i aria-hidden="true"></i></button>
+        <button type="button" class="reghint" id="reghint"><span>Regular payments &amp; moves</span><i aria-hidden="true"></i></button>
         <div class="reglist" id="reglist"></div>
         <button type="button" class="addrow" id="regadd">Set up regular payments and moves</button>
         <div class="regform" id="regform" hidden>
@@ -2879,7 +2882,7 @@ function renderRegulars(){
   const row=(u,i)=>{
     const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged · next '+dd:u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
     const sub=[when,u.kind==='move'?(u.auto?u.potNames.join(', '):(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to)):u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
-    return `<div class="reg${u.paid?' done':''}"><div class="t"${u.manual?` data-regedit="${i}"`:''}><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':u.kind==='move'?'Moved':'Paid'}</button></div>`};
+    return `<button type="button" class="reg${u.paid?' done':''}" data-reg="${i}" aria-pressed="${!!u.paid}" aria-label="${esc(u.name)}, ${fmt(u.pence)}, ${u.paid?'logged':'tap to log'}"><b><span class="tick" aria-hidden="true">✓</span>${esc(u.name)}</b><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':u.kind==='move'?'⇄ ':''}${fmt(u.pence)}</span><small>${esc(sub)}</small></button>`};
   const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join(''),mv=mvs.map((u,i)=>row(u,outs.length+ins.length+i)).join('');
   $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')+(mv?`<div class="regsec">Moves</div>${mv}`:'')
     ||'<p class="regempty">Nothing here yet. Set up your bills, income and regular moves on the Budgets page, then log them here with one tap.</p>';
@@ -2931,15 +2934,14 @@ $('#reghint').onclick=()=>{const st=$('#reghint').closest('.step');st.scrollTo({
 $('#reglist').addEventListener('click',async e=>{
   const ed=e.target.closest('[data-regedit]');
   if(ed&&!e.target.closest('[data-reg]')){if(readOnly)return;const u=regItems[+ed.dataset.regedit];if(u)regFormOpen(true,u.manual?u:{...u,id:null},false);return}
-  const b=e.target.closest('[data-reg]');if(!b)return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
-  b.disabled=true;
+  const b=e.target.closest('[data-reg]');if(!b||b.classList.contains('done'))return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
+  b.classList.add('done','flash');b.setAttribute('aria-pressed','true');const sm=b.querySelector('small'),was=sm.textContent;sm.textContent='Logged just now';
   const t=regTx(u);
   try{
     await addTx(t);
     let bl=null,prev;if(u.manual&&u.id){bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){prev=bl.lastDue;bl.lastDue=ymd(u.due);savePlans()}}
-    closeSheet();
-    toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.lastDue=prev;savePlans()}});
-  }catch(err){fail(err);b.disabled=false}
+    toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.lastDue=prev;savePlans()}try{renderRegulars()}catch(e){}});
+  }catch(err){fail(err);b.classList.remove('done');b.setAttribute('aria-pressed','false');sm.textContent=was}
 });
 
 /* ---------- swipes: pages left and right, sheets down to close ---------- */
