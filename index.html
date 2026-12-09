@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=49</script>
+<script>window.FISK_VERSION=51</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -138,7 +138,12 @@ html,body{height:100%;overflow:hidden}
 .figs span{font-size:13px;color:var(--mute)}.figs b{font-size:20px;font-weight:600}
 .figs .fbtn{background:var(--card);border-radius:18px;padding:15px 16px;display:grid;gap:3px;border:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .figs .fbtn:active{transform:scale(.97)}.figs .fbtn span{color:var(--teal);font-weight:600}
-.figs .net{grid-column:1/-1}.figs .net b{color:var(--teal)}.figs .net.neg b{color:var(--claret)}
+.figs .net{grid-column:1/-1;gap:8px}
+.nrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:0!important;background:none!important}
+.figs .nrow>*{display:grid;gap:2px;padding:0;background:none;border:0;font:inherit;color:var(--ink);text-align:left}
+.nrow span{font-size:13px;color:var(--mute)}.nrow b{font-size:19px;font-weight:600}
+.nrow .nin{cursor:pointer;-webkit-tap-highlight-color:transparent}.nrow .nin span{color:var(--teal);font-weight:600}
+.nrow .nleft{text-align:right}.nrow .nleft b{color:var(--teal)}.net.neg .nleft b,.net.neg .nleft span{color:var(--claret)}
 .figs .net small{font-size:13px;color:var(--mute)}
 .figs .nbar,.nbar{display:block;height:8px;padding:0;border-radius:99px;background:var(--track);overflow:hidden;margin:6px 0 4px}.nbar i{display:block;height:100%;border-radius:99px;background:var(--teal);transition:width .5s}
 .net.neg .nbar i{background:var(--claret)}
@@ -264,11 +269,11 @@ ul{list-style:none;margin:0;padding:0}
     <div><div class="sub" id="lefthead">Left to spend</div><div class="big num" id="left">£0.00</div><div class="sub" id="leftlab"></div></div>
   </div>
   <div class="figs">
-      <div class="net" id="fnet"><span>Came in minus spent</span><b class="num" id="fnetv">£0.00</b><div class="nbar"><i id="fnetbar"></i></div><small id="fnets"></small></div>
-      <button type="button" class="fbtn" id="finbtn" aria-label="See all money in this month"><span>Came in ›</span><b class="num" id="fin">£0.00</b></button>
-      <div><span>Budgeted</span><b class="num" id="fbud">£0.00</b></div>
-      <div><span>In pots</span><b class="num" id="fcar">£0.00</b></div>
-      <div><span>Spent</span><b class="num" id="fout">£0.00</b></div>
+      <div class="net" id="fnet">
+        <div class="nrow"><button type="button" class="nin" id="finbtn" aria-label="See all money in this month"><span>In ›</span><b class="num" id="fin">£0</b></button><div><span>Out</span><b class="num" id="fout">£0</b></div><div class="nleft"><span id="fnetl">Left</span><b class="num" id="fnetv">£0</b></div></div>
+        <div class="nbar"><i id="fnetbar"></i></div><small id="fnets" hidden></small>
+      </div>
+      <i hidden id="fbud"></i><i hidden id="fcar"></i>
   </div>
   <p class="status" id="status" role="status">Connecting to your shared budget…</p>
 </div></header>
@@ -278,21 +283,20 @@ ul{list-style:none;margin:0;padding:0}
 </div></section>
 
 <section class="band"><div class="wrap card">
-  <div class="h"><h2>Where it's going</h2><a class="link" href="#budgets">Edit budgets</a></div>
+  <div class="h"><h2>Budgets</h2><a class="link" href="#budgets">Edit</a></div>
   <div id="cats"></div>
 </div></section>
 
 <section class="band" id="potsec" hidden><div class="wrap card">
   <div class="h"><h2>Pots</h2><span class="mutep num" id="potsum" style="font-size:14px"></span></div>
-  <p class="mutep" style="margin:2px 0 4px;font-size:14px">Compound budgets, kept out of your monthly budget. Tap a pot to set what's really in it.</p>
   <div id="pots"></div>
 </div></section>
 
 <section class="band"><div class="wrap card">
-  <div class="h"><h2>This month's entries</h2><input id="q" type="search" placeholder="Search entries" aria-label="Search entries"></div>
+  <div class="h"><h2>Entries</h2><input id="q" type="search" placeholder="Search" aria-label="Search entries"></div>
   <ul id="list"></ul>
   <p id="empty" class="mutep">Nothing logged this month yet.</p>
-  <div class="foot"><span id="count"></span><button class="link" id="csv">Copy month as CSV</button></div>
+  <div class="foot"><span id="count"></span><button class="link" id="csv">Copy as CSV</button></div>
 </div></section>
 </section>
 
@@ -325,20 +329,18 @@ ul{list-style:none;margin:0;padding:0}
 <section data-view="budgets" hidden>
 <div class="band top"><div class="wrap card">
   <h1 style="font-size:clamp(30px,5cqi,42px)">Budgets</h1>
-  <p class="mutep" style="margin:6px 0 0">Tap a budget to change it.</p>
   <input id="bq" type="search" placeholder="Find a budget" aria-label="Find a budget">
   <div id="blist"></div>
   <button class="addb" id="addb" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a budget</button>
 </div></div>
 <div class="band" id="regsec"><div class="wrap card">
   <h2>Regular payments &amp; moves</h2>
-  <p class="mutep" style="margin:6px 0 0">Bills, income and money you move on a schedule. Log any of them with one tap from Log money.</p>
+  <p class="mutep" style="margin:6px 0 0">Bills, pay and regular moves.</p>
   <div id="rlist"></div>
   <button class="addb" id="addr" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a regular payment or move</button>
 </div></div>
 <div class="band"><div class="wrap card">
-  <h2>Going into each account monthly</h2>
-  <p class="mutep" style="margin:6px 0 0">Handy for setting standing orders to match.</p>
+  <h2>Budgets per account</h2>
   <div class="atot" id="atot"></div>
 </div></div>
 </section>
@@ -361,21 +363,21 @@ ul{list-style:none;margin:0;padding:0}
 <section data-view="accounts" hidden>
 <div class="band top"><div class="wrap">
   <h1 style="font-size:clamp(30px,5cqi,42px)">Accounts</h1>
-  <p class="mutep">Each balance starts from the last real figure you gave it, then moves with everything logged since. Screenshot your banking app now and then to snap them back to the truth.</p>
+  <p class="mutep">Type in a real balance now and then. Fisk keeps it up to date in between.</p>
   <div class="accts" id="accts"></div>
-  <div class="atotal"><span>All accounts</span><span class="num" id="atall">—</span></div>
+  <div class="atotal"><span>Total</span><span class="num" id="atall">—</span></div>
 </div></div>
 
-<div class="band"><div class="wrap card">
-  <h2>Corrections to make</h2>
-  <p class="mutep" style="margin:6px 0 10px">When something's paid from the wrong account, the account it should have come from owes the one that paid. These are the transfers that square it all up.</p>
+<div class="band" id="fixband"><div class="wrap card">
+  <h2>Money to move</h2>
+  <p class="mutep" style="margin:6px 0 10px">Some things were paid from the wrong account. These moves even it up.</p>
   <ul class="fix" id="fix"></ul>
   <p id="fixnone" class="ok">All square. Nothing to move.</p>
 </div></div>
 
-<div class="band"><div class="wrap card">
-  <h2>Update from your banking app</h2>
-  <p class="mutep" style="margin:6px 0 12px">Screenshot the screen that lists your accounts and balances. Claude reads them and you confirm which is which.</p>
+<div class="band" id="shotband"><div class="wrap card">
+  <h2>Update from a screenshot</h2>
+  <p class="mutep" style="margin:6px 0 12px">Screenshot your banking app's account list and Fisk reads the balances.</p>
   <p class="warn noai" hidden>Reading screenshots needs Claude. Open this page in Claude while signed in.</p>
   <label class="drop" id="bdrop">
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="4" width="28" height="56" rx="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/><path d="M24 16h16M24 26h10M24 36h16M24 46h10" stroke="var(--teal)" stroke-width="3" stroke-linecap="round"/></svg>
@@ -419,12 +421,12 @@ ul{list-style:none;margin:0;padding:0}
     <ul id="htx"></ul>
   </div></div>
   <div class="band"><div class="wrap card">
-    <div class="h"><h2 id="ptitle">Payees and payers</h2></div>
+    <div class="h"><h2 id="ptitle">Who you pay</h2></div>
     <div class="chips" id="pchips"></div>
     <p class="mutep" id="pnone" hidden>No one yet. Add who you paid when you log a spend, or scan a receipt.</p>
   </div></div>
   <div class="band"><div class="wrap card">
-    <div class="h"><h2>Past months</h2><span class="mutep" style="font-size:14px">Tap a month to open it</span></div>
+    <div class="h"><h2>Past months</h2></div>
     <div id="months"></div>
     <p class="mutep" id="mnone" hidden>Months appear here once you've logged something.</p>
   </div></div>
@@ -484,7 +486,7 @@ ul{list-style:none;margin:0;padding:0}
     <span class="isub" id="isavesub"></span>
   </div>
   <div id="isplit"></div>
-  <div class="ifigs"><div><span>Put aside this month</span><b class="num" id="iput">£0.00</b></div><div><span>Set aside in compound budgets</span><b class="num" id="ipots">£0.00</b></div></div>
+  <div class="ifigs"><div><span>Saved this month</span><b class="num" id="iput">£0.00</b></div><div><span>In pots</span><b class="num" id="ipots">£0.00</b></div></div>
   <div class="irow2" style="margin-top:18px"><span id="isvgt">Savings over the last 2 years</span><span id="isvgc" class="num"></span></div>
   <div class="sfig"><svg id="isvg" role="img" aria-label="Savings balance over the last two years"></svg></div>
 </div></div>
@@ -494,7 +496,7 @@ ul{list-style:none;margin:0;padding:0}
   <div class="ifigs">
     <div><span>Spent so far</span><b class="num" id="ispent">£0.00</b></div>
     <div><span>On pace for</span><b class="num" id="ipace">£0.00</b></div>
-    <div><span>vs last month, same point</span><b class="num" id="ivs">—</b></div>
+    <div><span>vs last month</span><b class="num" id="ivs">—</b></div>
     <div><span>Budgets on track</span><b class="num" id="itrack">—</b></div>
   </div>
   <p class="isub" id="ipacenote" style="margin:12px 0 0"></p>
@@ -512,8 +514,8 @@ ul{list-style:none;margin:0;padding:0}
 </div></div>
 
 <div class="band"><div class="wrap card">
-  <h2>What's changed</h2>
-  <p class="isub" style="margin:4px 0 6px">This month so far, against the same point in each of the last 3 months.</p>
+  <h2>Up and down</h2>
+  <p class="isub" style="margin:4px 0 6px">Compared with a usual month so far.</p>
   <div id="imovers"></div>
 </div></div>
 
@@ -679,13 +681,11 @@ ul{list-style:none;margin:0;padding:0}
 </div></div>
 <div class="band"><div class="wrap card">
   <h2>Accounts</h2>
-  <p class="mutep" style="margin:6px 0 4px;font-size:14px">The accounts you pay from and save into.</p>
   <div id="hhaccts"></div>
   <form class="hform" id="hhacct"><input id="hhacctn" placeholder="New account name" aria-label="New account name" maxlength="40" autocomplete="off"><button class="ghost" type="submit">Add</button></form>
 </div></div>
 <div class="band"><div class="wrap card">
   <h2>Appearance</h2>
-  <p class="mutep" style="margin:6px 0 0;font-size:14px">Auto matches your phone's light or dark mode.</p>
   <div class="seg apseg" role="radiogroup" aria-label="Appearance">
     <label><input type="radio" name="ap" value="auto"><span>Auto</span></label>
     <label><input type="radio" name="ap" value="light"><span>Light</span></label>
@@ -698,13 +698,13 @@ ul{list-style:none;margin:0;padding:0}
 </div></div>
 <div class="band"><div class="wrap card">
   <h2>Share Fisk</h2>
-  <p class="mutep" style="margin:6px 0 12px;font-size:14px">Send this link to anyone who'd like their own Fisk. They open it in Chrome and choose Install or Add to Home screen.</p>
+  <p class="mutep" style="margin:6px 0 12px;font-size:14px">Send this to anyone who wants their own Fisk.</p>
   <button type="button" class="sharel" id="sharelink"><span id="shareurl"></span><b>Copy</b></button>
   <button class="ghost" type="button" id="sharenat" hidden style="margin-top:10px;width:100%">Share…</button>
 </div></div>
 <div class="band" id="resetband"><div class="wrap card">
   <h2>Reset Fisk</h2>
-  <p class="mutep" style="margin:6px 0 12px;font-size:14px">Removes your household from this phone and starts again from setup. Your Google Sheet is kept and renamed so nothing is lost.</p>
+  <p class="mutep" style="margin:6px 0 12px;font-size:14px">Start again from setup. Your Google Sheet is kept.</p>
   <button class="dangerb" type="button" id="resetopen">Delete account and reset</button>
 </div></div>
 <div class="rsbg" id="rsbg" hidden></div>
@@ -834,8 +834,8 @@ ul{list-style:none;margin:0;padding:0}
       <label class="amtwrap" style="padding:6px 0 10px"><span class="cur">£</span><input id="blimit" inputmode="decimal" placeholder="0.00" aria-label="Monthly amount"></label>
       <div class="flab">Comes out of</div>
       <div class="opts" id="bacct" style="margin-top:0"></div>
-      <label class="switch" style="margin-top:18px"><span><b>Compound pot</b><small>Unspent money, or an overspend, builds up in a pot and stays out of your monthly budget. Keep it in savings by choosing your savings account above. Off: it starts fresh each month.</small></span><input type="checkbox" id="broll" aria-label="Compound"></label>
-      <label class="fl" id="bopenl" hidden style="margin-top:14px">In the pot right now (£)<input id="bopen" inputmode="decimal" placeholder="0.00"><small class="mutep" style="font-size:13px;margin-top:4px">From now on it goes up when you log the pot transfer and down when you spend from it.</small></label>
+      <label class="switch" style="margin-top:18px"><span><b>Save up in a pot</b><small>What you don't spend builds up month to month, kept apart from your monthly budget.</small></span><input type="checkbox" id="broll" aria-label="Compound"></label>
+      <label class="fl" id="bopenl" hidden style="margin-top:14px">In the pot right now (£)<input id="bopen" inputmode="decimal" placeholder="0.00"></label>
       <button type="button" class="delb" id="bdel">Delete this budget</button>
     </div>
     <div class="sfoot"><button class="go" type="submit" id="bsave">Save</button></div>
@@ -922,7 +922,7 @@ function fail(e){
 }
 
 /* ---------- helpers ---------- */
-function setStatus(s){$('#status').textContent=s}
+function setStatus(s){const ok=/^(Saved on this phone|Synced with|Shared with everyone|Connecting)/.test(s);$('#status').textContent=s;$('#status').hidden=ok}
 let tt;
 /* shrink the big figure until it fits its card, whatever the screen */
 function fitBig(){
@@ -1066,17 +1066,17 @@ function renderAccounts(){
       const r=b[a];
       const when=r?new Date(r.s.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
       return `<div class="acard" data-a="${esc(a)}"><h3>${esc(a)}</h3>
-        <div class="abig num${!r?' none':r.bal<0?' neg':''}">${r?fmt(r.bal):'Not set yet'}</div>
-        <small>${r?`${fmt(r.s.pence)} on ${esc(when)}${r.inn||r.out?` · +${fmt(r.inn)} −${fmt(r.out)} since`:' · nothing logged since'}`:'Type the balance from your banking app, or use a screenshot below.'}</small>
+        <div class="abig num${!r?' none':r.bal<0?' neg':''}">${r?fmt(r.bal):'Not set'}</div>
+        <small>${r?`Checked ${esc(when)}${r.inn||r.out?' · '+[r.inn?'+'+fmt(r.inn):'',r.out?'−'+fmt(r.out):''].filter(Boolean).join(' ')+' since':''}`:''}</small>
         ${potSplitHtml(a,r?r.bal:null)}
-        ${readOnly?'':`<form class="aset"><input inputmode="decimal" placeholder="Real balance £" aria-label="Real balance for ${esc(a)}"><button class="ghost">Set</button></form>`}</div>`}).join('');
+        ${readOnly?'':`<form class="aset"><input inputmode="decimal" placeholder="Real balance" aria-label="Real balance for ${esc(a)}"><button class="ghost">Set</button></form>`}</div>`}).join('');
   }
   const known=ACCTS.filter(a=>b[a]);
   $('#atall').textContent=known.length?fmt(known.reduce((s,a)=>s+b[a].bal,0))+(known.length<ACCTS.length?` (${known.length} of ${ACCTS.length})`:''):'—';
   const mv=corrections();
   $('#fix').innerHTML=mv.map((m,i)=>`<li><div><b class="num">Send ${fmt(m.p)}</b><span class="route">from ${esc(m.from)} to ${esc(m.to)}</span></div>${readOnly?'':`<button class="ghost" data-settle="${i}">Mark as sent</button>`}${m.why.length?`<details><summary>Why: ${m.why.length} payment${m.why.length>1?'s':''} from the wrong account</summary>${m.why.map(t=>`<div><span>${esc(t.date)} ${esc(t.desc)}</span><span class="num">${fmt(t.pence)}</span></div>`).join('')}</details>`:''}</li>`).join('');
   $('#fix')._moves=mv;
-  $('#fixnone').hidden=mv.length>0;
+  $('#fixnone').hidden=mv.length>0;$('#fixband').hidden=!mv.length;
 }
 let balChain=Promise.resolve();
 function saveBal(){
@@ -1142,12 +1142,12 @@ function renderOverview(){
   const budget=st.reduce((a,s)=>a+(s.c.limit||0),0),base=budget,left=base-spent;
   const inPots=pots.reduce((a,x)=>a+Math.max(0,x.avail-x.spent),0);
   $('#left').textContent=fmt(left);$('#left').classList.toggle('neg',left<0);
-  $('#leftlab').textContent=!cats.length?'Add budgets to see what’s left':!st.length?'No monthly budgets yet':'of '+fmt(base)+' monthly budgets';
+  $('#leftlab').textContent=!cats.length?'Add budgets to see what’s left':!st.length?'No monthly budgets yet':'of '+fmt(base)+' budget';
   $('#fin').textContent=fmt(inc);
   {const allOut=mt.filter(isOut).reduce((a,t)=>a+(Number(t.pence)||0),0),net=inc-allOut,neg=net<0;
-   $('#fnet').classList.toggle('neg',neg);$('#fnetv').textContent=(neg?'−':net>0?'+':'')+fmt(Math.abs(net));
+   $('#fnet').classList.toggle('neg',neg);
    $('#fnetbar').style.width=(inc>0?Math.min(100,allOut/inc*100):(allOut?100:0)).toFixed(1)+'%';
-   $('#fnets').textContent=`${fmt(inc)} in · ${fmt(allOut)} spent`+(neg?' · spent more than came in':'')}$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);$('#fout').textContent=fmt(spent);
+   $('#fout').textContent=fmt(allOut);$('#fnetl').textContent=neg?'Overspent':'Left';$('#fnetv').textContent=fmt(Math.abs(net))}$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);$('#fout').textContent=fmt(spent);
   const pct=base>0?Math.min(1,spent/base):(spent?1:0);
   $('#rf').setAttribute('stroke-dasharray',(pct*314.16).toFixed(1)+' 314.16');
   $('#rp').textContent=Math.round(base>0?spent/base*100:0)+'%';
@@ -1159,18 +1159,18 @@ function renderOverview(){
   const unc=mt.filter(t=>isOut(t)&&!cats.some(c=>c.id===t.cat)).reduce((a,t)=>a+(Number(t.pence)||0),0);
   const potRow=({c,avail,spent:s})=>{
     const bal=avail-s,w=avail>0?Math.min(100,s/avail*100):(s?100:0);
-    const sub=`<span class="num">+${fmt(c.limit||0)} a month</span>`+(s?`<span class="num">${fmt(s)} spent this month</span>`:'')+`<span>${esc(SHORT[c.account]||c.account)}</span>`;
-    return `<div class="row${bal<0?' over':''}" data-pot="${esc(c.id)}" role="button" tabindex="0"><div class="rl"><div><div class="rn">${esc(c.name)}${potReal(c)?'':' <span class="tag">Estimate</span>'}</div><div class="rs">${sub}</div></div><div class="rv"><b class="num">${fmt(Math.abs(bal))}</b><small>${bal<0?'over':'in the pot'}</small></div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`};
+    const sub=`<span class="num">+${fmt(c.limit||0)}/month</span>`+(s?`<span class="num">${fmt(s)} spent</span>`:'');
+    return `<div class="row${bal<0?' over':''}" data-pot="${esc(c.id)}" role="button" tabindex="0"><div class="rl"><div><div class="rn">${esc(c.name)}${potReal(c)?'':' <span class="tag">Estimate</span>'}</div><div class="rs">${sub}</div></div><div class="rv"><b class="num">${fmt(Math.abs(bal))}</b><small>${bal<0?'over':''}</small></div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`};
   $('#potsec').hidden=!pots.length;
   const potHtml=pots.slice().sort((a,b)=>(b.avail-b.spent)-(a.avail-a.spent)).map(potRow),pex=potHtml.length-3;
   $('#pots').innerHTML=potHtml.slice(0,3).join('')+(pex>0?`<div class="catmore${potsOpen?' open':''}" id="potmore"><div>${potHtml.slice(3).join('')}</div></div>
     <button class="cattog" type="button" id="pottog" aria-expanded="${potsOpen}" aria-controls="potmore"><span>${potsOpen?'Show fewer':`Show ${pex} more pot${pex>1?'s':''}`}</span><i aria-hidden="true"></i></button>`:'');
-  $('#potsum').textContent=pots.length?fmt(inPots)+' saved up':'';
+  $('#potsum').textContent=pots.length?fmt(inPots)+' total':'';
   const rowHtml=rows.map(({c,carry,avail,spent:s})=>{
     const w=avail>0?Math.min(100,s/avail*100):(s?100:0);
     const cls=avail>0?(s>avail?'over':''):(s?'over':'nolim');
     const left=avail-s;
-    const sub=`<span class="num">${fmt(s)} of ${fmt(avail)}</span>`+(carry?`<span class="num">${carry>0?'+':'−'}${fmt(Math.abs(carry))} carried</span>`:'')+(c.roll?'<span class="tag">Compound</span>':'');
+    const sub=`<span class="num">${fmt(s)} of ${fmt(avail)}</span>`+(carry?`<span class="num">${carry>0?'+':'−'}${fmt(Math.abs(carry))} carried</span>`:'')+(c.roll?'<span class="tag">Pot</span>':'');
     const val=avail>0||s?`<b class="num">${fmt(Math.abs(left))}</b><small>${left<0?'over':'left'}</small>`:'<small>No monthly amount</small>';
     return `<div class="row ${cls}"><div class="rl"><div><div class="rn">${esc(c.name)}</div><div class="rs">${sub}</div></div><div class="rv">${val}</div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`});
   if(unc)rowHtml.push(`<div class="row over"><div class="rl"><div><div class="rn">Uncategorised</div><div class="rs">Spent without a budget</div></div><div class="rv"><b class="num">${fmt(unc)}</b><small>spent</small></div></div></div>`);
@@ -1225,7 +1225,7 @@ function renderRegs(){
     return `<div class="regsec" style="margin-top:14px">${lab}</div>`+xs.map(u=>{
       const nx=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
       const where=k==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):[u.party?(k==='in'?'from ':'to ')+u.party:'',SHORT[u.account]||u.account||''].filter(Boolean).join(' · ');
-      const sub=[FQ[u.freq]?FQ[u.freq].label:'Every month','next '+nx,where].filter(Boolean).map(esc).join(' · ')+(u.short?` · <span style="color:var(--claret)">short ${esc(fmt(u.short))}</span>`:'');
+      const sub=[FQ[u.freq]?FQ[u.freq].label:'Monthly',nx,where].filter(Boolean).map(esc).join(' · ')+(u.short?` · <span style="color:var(--claret)">short ${esc(fmt(u.short))}</span>`:'');
       return `<button type="button" class="bcard" ${u.auto?`data-auto="${esc(u.to)}"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}${u.dd?`<span class="tag">${u.kind==='move'?'Standing order':u.kind==='in'?'Paid automatically':'Direct debit'}</span>`:''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')
     ||'<p class="mutep" style="margin-top:12px">Nothing yet. Add your bills, your pay and any money you move each month.</p>';
   $('#addr').hidden=readOnly;
@@ -1241,7 +1241,7 @@ function renderBudgets(){
   const ql=($('#bq').value||'').trim().toLowerCase();
   const list=cats.filter(c=>!ql||c.name.toLowerCase().includes(ql));
   const chev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  $('#blist').innerHTML=list.map(c=>`<button type="button" class="bcard" data-id="${esc(c.id)}" ${readOnly?'disabled':''}><span><span class="bn">${esc(c.name)}</span><span class="bs"><span>${esc(SHORT[c.account]||c.account)}</span>${c.roll?'<span class="tag">Compound</span>':''}</span></span><span class="ba"><b class="num">${fmt(c.limit)}</b><small>a month</small></span>${readOnly?'<span></span>':chev}</button>`).join('')||`<p class="mutep">${ql?'No budgets match.':'No budgets yet. Add one below.'}</p>`;
+  $('#blist').innerHTML=list.map(c=>`<button type="button" class="bcard" data-id="${esc(c.id)}" ${readOnly?'disabled':''}><span><span class="bn">${esc(c.name)}</span><span class="bs"><span>${esc(SHORT[c.account]||c.account)}</span>${c.roll?'<span class="tag">Pot</span>':''}</span></span><span class="ba"><b class="num">${fmt(c.limit)}</b><small>a month</small></span>${readOnly?'<span></span>':chev}</button>`).join('')||`<p class="mutep">${ql?'No budgets match.':'No budgets yet. Add one below.'}</p>`;
   $('#addb').hidden=readOnly;
   const tot={};cats.forEach(c=>{tot[c.account]=(tot[c.account]||0)+(c.limit||0)});
   $('#atot').innerHTML=ACCTS.map(a=>`<div><span>${esc(a)}</span><span class="num">${fmt(tot[a]||0)}</span></div>`).join('')+`<div><span>Total each month</span><span class="num">${fmt(cats.reduce((s,c)=>s+(c.limit||0),0))}</span></div>`;
@@ -1273,7 +1273,7 @@ function nextDue(day,paidMonth){
   return d;
 }
 /* how often a regular payment repeats */
-const FQ={weekly:{label:'Every week',days:7},'2weekly':{label:'Every 2 weeks',days:14},'4weekly':{label:'Every 4 weeks',days:28},monthly:{label:'Every month',months:1},quarterly:{label:'Every 3 months',months:3},yearly:{label:'Every year',months:12}};
+const FQ={weekly:{label:'Weekly',days:7},'2weekly':{label:'Fortnightly',days:14},'4weekly':{label:'Every 4 weeks',days:28},monthly:{label:'Monthly',months:1},quarterly:{label:'Quarterly',months:3},yearly:{label:'Every year',months:12}};
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pymd=x=>{const [y,m,d]=String(x).split('-').map(Number);return new Date(y,m-1,d)};
 function billOcc(b,today){
@@ -1420,7 +1420,7 @@ function renderInsights(){
   // savings
   const b=balances()[SAVE];
   $('#isave').textContent=b?fmt(b.bal):'Not set';
-  $('#isavesub').textContent=b?'in your '+SAVE:'Set your '+SAVE+' balance on the Accounts page';
+  $('#isavesub').textContent=b?'':'Set your '+SAVE+' balance on the Accounts page';
   $('#isplit').innerHTML=potSplitHtml(SAVE,b?b.bal:null);
   $('#iput').textContent=fmt(savedIn(cur));
   const st=stats(cur);$('#ipots').textContent=fmt(st.filter(x=>x.c.roll).reduce((a,x)=>a+Math.max(0,x.avail-x.spent),0));
@@ -1509,7 +1509,7 @@ function renderHistory(){
   }
   const q=hq.trim().toLowerCase();
   const shownP=q?ps.filter(p=>p.key.includes(q)):ps.slice(0,24);
-  $('#ptitle').textContent=q?'Matching payees and payers':'Payees and payers';
+  $('#ptitle').textContent=q?'Matches':'Who you pay';
   $('#pchips').innerHTML=shownP.map(p=>`<button class="chip" data-p="${esc(p.key)}">${esc(p.name)}<small>${p.out?'−'+fmt(p.out):''}${p.out&&p.inn?' / ':''}${p.inn?'+'+fmt(p.inn):''}</small></button>`).join('');
   $('#pnone').hidden=shownP.length>0;if(q&&!shownP.length)$('#pnone').textContent='No payees or payers match.';else $('#pnone').textContent='No one yet. Add who you paid when you log a spend, or scan a receipt.';
   $('#hres').hidden=!q;
@@ -2716,11 +2716,11 @@ function renderHousehold(){
     const ini=(m.email?m.email:n==='You'?(names[me]||'Y'):n)[0].toUpperCase();
     return `<div class="hrow"><span class="av">${esc(ini)}</span><div class="t"><b>${esc(n)}</b><small class="mutep" style="display:block;font-size:13px">${esc(m.role||'Member')}${m.status==='invited'?' · invite sent':''}</small></div>${!readOnly&&m.id!==me&&ms.length>1?`<button class="ghost" type="button" data-rm="${k}">${rmArm===k?'Tap to confirm':'Remove'}</button>`:''}</div>`}).join('');
   $('#hhinv').hidden=readOnly;$('#hhacct').hidden=readOnly;
-  $('#hhaccts').innerHTML=ACCTS.map(a=>`<div class="hrow"><div class="t"><b>${esc(a)}</b>${a===SAVE?'<span class="tag">Savings</span>':''}<small class="mutep" style="display:block;font-size:13px">${inUse(a)?'In use':'Not used yet'}</small></div>${readOnly?'':`${a!==SAVE?`<button class="ghost" type="button" data-sv="${esc(a)}">Make savings</button>`:''}${!inUse(a)&&ACCTS.length>1?`<button class="x" type="button" data-rma="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}`}</div>`).join('');
+  $('#hhaccts').innerHTML=ACCTS.map(a=>`<div class="hrow"><div class="t"><b>${esc(a)}</b>${a===SAVE?'<span class="tag">Savings</span>':''}${inUse(a)?'':'<small class="mutep" style="display:block;font-size:13px">Not used yet</small>'}</div>${readOnly?'':`${a!==SAVE?`<button class="ghost" type="button" data-sv="${esc(a)}">Set as savings</button>`:''}${!inUse(a)&&ACCTS.length>1?`<button class="x" type="button" data-rma="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}`}</div>`).join('');
   const mon=new Date().toLocaleDateString('en-GB',{month:'short',year:'numeric'}),prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return d.toLocaleDateString('en-GB',{month:'short',year:'numeric'})})();
   $('#hhsheet').innerHTML=(hh.folder?`<div class="dest" style="margin-top:10px"><span style="color:var(--teal)">${SHEETI}</span><div><b>${esc(hh.sheet||'Fisk sheet')}</b><span>${esc(hh.folder)}</span></div></div>`:`<p class="mutep" style="margin:6px 0 0;font-size:14px">Not linked to a Google Sheet yet. That comes once you connect your Google account.</p>`)+(GS&&store&&store.url?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ghost" type="button" id="hhopen">Open in Google Sheets</button><button class="ghost" type="button" id="hhsync">Sync now</button><button class="ghost" type="button" id="hhleave">${leaveArm?'Tap to confirm':'Unlink this phone'}</button></div>`:'')+
-    `<p class="mutep" style="margin:16px 0 0;font-size:14px">One tab per month for entries. You can also add or change budgets and accounts in the sheet, and Fisk picks them up. The Household tab is managed by Fisk.</p>
-    <div class="tabsl"><span class="open">${esc(mon)}</span><span class="open">${esc(prev)}</span><span class="open">Budgets</span><span class="open">Accounts</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Household</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Summary</span></div>`;
+    `<p class="mutep" style="margin:16px 0 0;font-size:14px">You can add entries, budgets and accounts in the sheet too.</p>
+    <div class="tabsl" hidden><span class="open">${esc(mon)}</span><span class="open">${esc(prev)}</span><span class="open">Budgets</span><span class="open">Accounts</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Household</span><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Summary</span></div>`;
 }
 let leaveArm=false;
 $('#hhsheet').addEventListener('click',e=>{
@@ -3250,7 +3250,7 @@ function bootGS(){
   store=SheetStore(id);listen();store.start();
 }
 (async()=>{
-  const noAI=()=>{document.querySelectorAll('.noai:not(#noai)').forEach(n=>n.hidden=false);bdrop.hidden=true};
+  const noAI=()=>{document.querySelectorAll('.noai:not(#noai)').forEach(n=>n.hidden=false);bdrop.hidden=true;const sb=$('#shotband');if(sb)sb.hidden=true};
   if(GS){noAI();bootGS();return}
   if(!window.claude||!window.claude.use){goLocal();noAI();return}
   window.claude.use('sample').then(async s=>{
