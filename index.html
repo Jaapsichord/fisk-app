@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=46</script>
+<script>window.FISK_VERSION=48</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -136,6 +136,19 @@ html,body{height:100%;overflow:hidden}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
 .figs div{background:var(--card);border-radius:18px;padding:15px 16px;display:grid;gap:3px}
 .figs span{font-size:13px;color:var(--mute)}.figs b{font-size:20px;font-weight:600}
+.figs .fbtn{background:var(--card);border-radius:18px;padding:15px 16px;display:grid;gap:3px;border:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.figs .fbtn:active{transform:scale(.97)}.figs .fbtn span{color:var(--teal);font-weight:600}
+.figs .net{grid-column:1/-1}.figs .net b{color:var(--teal)}.figs .net.neg b{color:var(--claret)}
+.figs .net small{font-size:13px;color:var(--mute)}
+.figs .nbar,.nbar{display:block;height:8px;padding:0;border-radius:99px;background:var(--track);overflow:hidden;margin:6px 0 4px}.nbar i{display:block;height:100%;border-radius:99px;background:var(--teal);transition:width .5s}
+.net.neg .nbar i{background:var(--claret)}
+.inlist{max-height:min(56vh,460px);overflow-y:auto;margin:6px -6px 0;padding:0 6px}
+.inrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--rule)}
+.inrow:first-child{border-top:0}.inrow b{font-weight:600;overflow-wrap:anywhere}.inrow .num{color:var(--teal);font-weight:700}
+.inrow small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.intot{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid var(--rule);padding-top:12px;margin-top:4px}
+.pfopt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:54px;padding:0 16px;margin-top:8px;border:1px solid var(--rule);border-radius:16px;background:var(--field);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+.pfopt[aria-pressed=true]{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,var(--field))}
 .status{color:var(--mute);font-size:14px;margin:10px 4px 0;min-height:1.4em}
 @container (max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .seg{display:inline-flex;background:var(--track);border-radius:14px;padding:4px;gap:2px;margin:14px 0}
@@ -251,7 +264,8 @@ ul{list-style:none;margin:0;padding:0}
     <div><div class="sub" id="lefthead">Left to spend</div><div class="big num" id="left">£0.00</div><div class="sub" id="leftlab"></div></div>
   </div>
   <div class="figs">
-      <div><span>Came in</span><b class="num" id="fin">£0.00</b></div>
+      <div class="net" id="fnet"><span>Came in minus spent</span><b class="num" id="fnetv">£0.00</b><div class="nbar"><i id="fnetbar"></i></div><small id="fnets"></small></div>
+      <button type="button" class="fbtn" id="finbtn" aria-label="See all money in this month"><span>Came in ›</span><b class="num" id="fin">£0.00</b></button>
       <div><span>Budgeted</span><b class="num" id="fbud">£0.00</b></div>
       <div><span>In pots</span><b class="num" id="fcar">£0.00</b></div>
       <div><span>Spent</span><b class="num" id="fout">£0.00</b></div>
@@ -790,6 +804,18 @@ ul{list-style:none;margin:0;padding:0}
   </form>
 </div>
 <div class="sbg" id="bsbg" hidden></div>
+<div class="rsbg" id="inbg" hidden></div>
+<div class="rsdlg" id="indlg" role="dialog" aria-modal="true" aria-labelledby="intitle" hidden>
+  <div class="h" style="margin:0"><h2 id="intitle" style="margin:0">Money in</h2><button class="x" type="button" id="inx" aria-label="Close">×</button></div>
+  <div id="inbody"></div>
+</div>
+<div class="rsbg" id="pfbg" hidden></div>
+<div class="rsdlg" id="pfdlg" role="dialog" aria-modal="true" aria-labelledby="pftitle" hidden>
+  <h2 id="pftitle">Fill pots from</h2>
+  <p class="mutep" id="pfsub" style="margin:0 0 6px;font-size:14px"></p>
+  <div id="pfbody"></div>
+  <div class="rsbtns"><button class="ghost" type="button" id="pfx">Done</button></div>
+</div>
 <div class="rsbg" id="pdbg" hidden></div>
 <div class="rsdlg" id="pddlg" role="dialog" aria-modal="true" aria-labelledby="pdtitle" hidden>
   <h2 id="pdtitle">Payday!</h2>
@@ -1114,7 +1140,11 @@ function renderOverview(){
   const inPots=pots.reduce((a,x)=>a+Math.max(0,x.avail-x.spent),0);
   $('#left').textContent=fmt(left);$('#left').classList.toggle('neg',left<0);
   $('#leftlab').textContent=!cats.length?'Add budgets to see what’s left':!st.length?'No monthly budgets yet':'of '+fmt(base)+' monthly budgets';
-  $('#fin').textContent=fmt(inc);$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);$('#fout').textContent=fmt(spent);
+  $('#fin').textContent=fmt(inc);
+  {const allOut=mt.filter(isOut).reduce((a,t)=>a+(Number(t.pence)||0),0),net=inc-allOut,neg=net<0;
+   $('#fnet').classList.toggle('neg',neg);$('#fnetv').textContent=(neg?'−':net>0?'+':'')+fmt(Math.abs(net));
+   $('#fnetbar').style.width=(inc>0?Math.min(100,allOut/inc*100):(allOut?100:0)).toFixed(1)+'%';
+   $('#fnets').textContent=`${fmt(inc)} in · ${fmt(allOut)} spent`+(neg?' · spent more than came in':'')}$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);$('#fout').textContent=fmt(spent);
   const pct=base>0?Math.min(1,spent/base):(spent?1:0);
   $('#rf').setAttribute('stroke-dasharray',(pct*314.16).toFixed(1)+' 314.16');
   $('#rp').textContent=Math.round(base>0?spent/base*100:0)+'%';
@@ -1193,13 +1223,13 @@ function renderRegs(){
       const nx=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
       const where=k==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):[u.party?(k==='in'?'from ':'to ')+u.party:'',SHORT[u.account]||u.account||''].filter(Boolean).join(' · ');
       const sub=[FQ[u.freq]?FQ[u.freq].label:'Every month','next '+nx,where].filter(Boolean).map(esc).join(' · ');
-      return `<button type="button" class="bcard" ${u.auto?`data-auto="1"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')
+      return `<button type="button" class="bcard" ${u.auto?`data-auto="${esc(u.to)}"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')
     ||'<p class="mutep" style="margin-top:12px">Nothing yet. Add your bills, your pay and any money you move each month.</p>';
   $('#addr').hidden=readOnly;
 }
 $('#rlist').addEventListener('click',e=>{
   const b=e.target.closest('.bcard');if(!b||readOnly)return;
-  if(b.dataset.auto){toast('Worked out from your pots: each pot’s monthly amount, moved on payday.');return}
+  if(b.dataset.auto){openPotFrom(b.dataset.auto);return}
   const u=upcoming().find(x=>x.id===b.dataset.rid);if(u){openSheet();regFormOpen(true,u,true)}
 });
 $('#addr').onclick=()=>{openSheet();regFormOpen(true,null,true)};
@@ -1269,7 +1299,9 @@ function potFills(t0){
   return Object.entries(by).filter(([a])=>ACCTS.includes(a)).map(([acc,cs])=>{
     const paid=txs.some(t=>t.kind==='transfer'&&t.pot&&t.to===acc&&String(t.date).startsWith(cur));
     const mo=paid?1:0,y=now.getFullYear(),m=now.getMonth()+mo,due=new Date(y,m,Math.min(pday,new Date(y,m+1,0).getDate()));
-    const from=(plans.potFrom&&plans.potFrom[acc])||(inc&&inc.account&&inc.account!==acc?inc.account:ACCTS.find(a=>a!==acc)||acc);
+    const lastIn=txs.filter(t=>t.kind==='in'&&t.account&&t.account!==acc&&ACCTS.includes(t.account)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+    const pf=plans.potFrom&&plans.potFrom[acc];
+    const from=(pf&&ACCTS.includes(pf)&&pf!==acc?pf:'')||(inc&&inc.account&&inc.account!==acc?inc.account:'')||(lastIn?lastIn.account:'')||ACCTS.find(a=>a!==acc)||acc;
     return {id:'pots:'+acc,name:'Fill pots → '+(SHORT[acc]||acc),kind:'move',from,to:acc,account:from,pence:cs.reduce((a,c)=>a+(c.limit||0),0),
       pots:Object.fromEntries(cs.map(c=>[c.id,c.limit||0])),potNames:cs.map(c=>c.name),due,paid,days:Math.round((due-t00)/864e5),manual:false,auto:true,freq:'monthly'};
   });
@@ -2852,6 +2884,29 @@ $('#rsyes').onclick=async()=>{
   location.hash='';location.reload();
 };
 
+function dlgOpen(id){const bg=$('#'+id+'bg'),d=$('#'+id+'dlg');bg.hidden=d.hidden=false;requestAnimationFrame(()=>{bg.classList.add('on');d.classList.add('on')})}
+function dlgClose(id){const bg=$('#'+id+'bg'),d=$('#'+id+'dlg');bg.classList.remove('on');d.classList.remove('on');setTimeout(()=>{bg.hidden=d.hidden=true},300)}
+$('#finbtn').onclick=()=>{
+  const xs=txs.filter(t=>t.kind==='in'&&String(t.date||'').startsWith(month)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0));
+  const [y,m]=month.split('-').map(Number);$('#intitle').textContent='Money in · '+new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long'});
+  const tot=xs.reduce((a,t)=>a+(Number(t.pence)||0),0);
+  $('#inbody').innerHTML=xs.length?`<div class="inlist">${xs.map(t=>{const [ty,tm,td]=String(t.date).split('-').map(Number);const dl=new Date(ty,tm-1,td).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+    const from=partyOf(t)&&pkey(partyOf(t))!==pkey(t.desc||'')?'from '+partyOf(t):'';
+    return `<div class="inrow"><b>${esc(t.desc||partyOf(t)||'Money in')}</b><span class="num">+${fmt(t.pence)}</span><small>${[dl,from,t.account,who(t.by)].filter(Boolean).map(esc).join(' · ')}</small></div>`}).join('')}</div><div class="intot"><span>Total</span><span class="num">+${fmt(tot)}</span></div>`
+    :'<p class="mutep">Nothing has come in this month yet.</p>';
+  dlgOpen('in');
+};
+$('#inx').onclick=()=>dlgClose('in');$('#inbg').onclick=()=>dlgClose('in');
+let pfAcc='';
+function openPotFrom(acc){
+  pfAcc=acc;const f=potFills().find(x=>x.to===acc);if(!f)return;
+  $('#pftitle').textContent='Fill '+(SHORT[acc]||acc)+' pots from';
+  $('#pfsub').textContent='Which account your pay lands in, so the pot money moves from there.';
+  $('#pfbody').innerHTML=ACCTS.filter(a=>a!==acc).map(a=>`<button type="button" class="pfopt" data-pf="${esc(a)}" aria-pressed="${a===f.from}"><span>${esc(a)}</span>${a===f.from?'<span aria-hidden="true">✓</span>':''}</button>`).join('');
+  dlgOpen('pf');
+}
+$('#pfbody').addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(!b)return;plans.potFrom={...(plans.potFrom||{}),[pfAcc]:b.dataset.pf};savePlans();openPotFrom(pfAcc);try{renderRegs()}catch(e){}setTimeout(()=>dlgClose('pf'),220)});
+$('#pfx').onclick=()=>dlgClose('pf');$('#pfbg').onclick=()=>dlgClose('pf');
 $('#pdno').onclick=()=>closePayday(true);$('#pdbg').onclick=()=>closePayday(true);
 $('#pdyes').onclick=async()=>{
   const fs=pdFills.slice();closePayday(true);let n=0;
