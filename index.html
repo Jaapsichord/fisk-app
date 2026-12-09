@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=45</script>
+<script>window.FISK_VERSION=46</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -765,6 +765,7 @@ ul{list-style:none;margin:0;padding:0}
         <div class="regform" id="regform" hidden>
           <div class="seg rgseg" role="radiogroup" aria-label="Type"><label><input type="radio" name="rgk" value="out" checked><span>Going out</span></label><label><input type="radio" name="rgk" value="in"><span>Coming in</span></label><label><input type="radio" name="rgk" value="move"><span>Move</span></label></div>
           <label class="fl">Name<input id="rgname" maxlength="60" placeholder="e.g. Netflix or Salary" autocomplete="off"></label>
+          <label class="fl" id="rgpartyl"><span id="rgpartyt">Paid to</span><input id="rgparty" maxlength="60" placeholder="e.g. Netflix" list="parties" autocomplete="off"></label>
           <div class="rgrow"><label class="fl">Amount<span class="money rgmoney">£<input id="rgamt" inputmode="decimal" placeholder="0.00"></span></label><label class="fl">How often<select id="rgfreq"><option value="weekly">Every week</option><option value="2weekly">Every 2 weeks</option><option value="4weekly">Every 4 weeks</option><option value="monthly" selected>Every month</option><option value="quarterly">Every 3 months</option><option value="yearly">Every year</option></select></label></div>
           <label class="fl">Next payment<input id="rgdate" type="date"></label>
           <label class="fl" id="rgcatl">Budget<select id="rgcat"></select></label>
@@ -875,7 +876,7 @@ function maybePayday(t){
   if(asked===cur||readOnly)return;
   const fills=potFills().filter(f=>!f.paid&&f.from!==f.to);if(!fills.length)return;
   const need=fills.reduce((a,f)=>a+f.pence,0);
-  const regInc=(plans.bills||[]).some(b=>b.kind==='in'&&pkey(b.name)===pkey(t.party||t.desc||''));
+  const regInc=(plans.bills||[]).some(b=>b.kind==='in'&&[b.name,b.party].filter(Boolean).map(pkey).some(k=>k===pkey(t.party||'')||k===pkey(t.desc||'')));
   if(!regInc&&(Number(t.pence)||0)<need)return;
   pdFills=fills;
   $('#pdbody').innerHTML=`<p style="margin:0 0 6px">Time to fill your pots.</p>`+fills.map(f=>`<div class="pdrow"><b>${fmt(f.pence)}</b> from ${esc(f.from)} to ${esc(f.to)}<small>${f.potNames.map((n,i)=>esc(n)+' '+fmt(Object.values(f.pots)[i])).join(' · ')}</small></div>`).join('');
@@ -1190,7 +1191,7 @@ function renderRegs(){
   box.innerHTML=grp.map(([k,lab])=>{const xs=ups.filter(u=>(u.kind||'out')===k);if(!xs.length)return '';
     return `<div class="regsec" style="margin-top:14px">${lab}</div>`+xs.map(u=>{
       const nx=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-      const where=k==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):(SHORT[u.account]||u.account||'');
+      const where=k==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):[u.party?(k==='in'?'from ':'to ')+u.party:'',SHORT[u.account]||u.account||''].filter(Boolean).join(' · ');
       const sub=[FQ[u.freq]?FQ[u.freq].label:'Every month','next '+nx,where].filter(Boolean).map(esc).join(' · ');
       return `<button type="button" class="bcard" ${u.auto?`data-auto="1"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')
     ||'<p class="mutep" style="margin-top:12px">Nothing yet. Add your bills, your pay and any money you move each month.</p>';
@@ -1257,7 +1258,7 @@ function billCovered(b,o){
   if(b.kind==='move'){const lo=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()-h)),hi=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()+h));
     return txs.some(t=>t.kind==='transfer'&&!t.pot&&String(t.date)>=lo&&String(t.date)<hi&&pkey(t.desc||'')===pkey(b.name))}
   const lo=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()-h)),hi=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()+h));
-  return txs.some(t=>(b.kind==='in'?t.kind==='in':isOut(t))&&String(t.date)>=lo&&String(t.date)<hi&&pkey(partyOf(t)||t.desc||'')===pkey(b.name));
+  return txs.some(t=>(b.kind==='in'?t.kind==='in':isOut(t))&&String(t.date)>=lo&&String(t.date)<hi&&(pkey(partyOf(t)||t.desc||'')===pkey(b.party||b.name)||pkey(t.desc||'')===pkey(b.name)));
 }
 /* automatic "fill pots" moves: one per account that holds pots, due on payday */
 function potFills(t0){
@@ -1276,7 +1277,7 @@ function potFills(t0){
 function regTx(u){
   const b={date:todayStr(),desc:u.name,pence:u.pence,by:me,at:Date.now()};
   if(u.kind==='move')return {...b,kind:'transfer',from:u.from||u.account,to:u.to,...(u.auto?{pot:true,pots:u.pots}:{})};
-  return {...b,party:u.name,kind:u.kind==='in'?'in':'out',cat:u.kind==='in'?'income':(u.cat||''),account:u.account||ACCTS[0]};
+  return {...b,party:u.party||u.name,kind:u.kind==='in'?'in':'out',cat:u.kind==='in'?'income':(u.cat||''),account:u.account||ACCTS[0]};
 }
 function upcoming(){
   const cur=todayStr().slice(0,7),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -2881,7 +2882,7 @@ function renderRegulars(){
   $('#regwrap').hidden=readOnly;
   const row=(u,i)=>{
     const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged · next '+dd:u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
-    const sub=[when,u.kind==='move'?(u.auto?u.potNames.join(', '):(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to)):u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
+    const sub=[when,u.kind==='move'?(u.auto?u.potNames.join(', '):(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to)):u.kind==='in'?[u.party?'from '+u.party:'',u.account?SHORT[u.account]||u.account:''].filter(Boolean).join(' · '):[u.party&&pkey(u.party)!==pkey(u.name)?'to '+u.party:'',catName(u.cat)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
     return `<button type="button" class="reg${u.paid?' done':''}" data-reg="${i}" aria-pressed="${!!u.paid}" aria-label="${esc(u.name)}, ${fmt(u.pence)}, ${u.paid?'logged':'tap to log'}"><b><span class="tick" aria-hidden="true">✓</span>${esc(u.name)}</b><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':u.kind==='move'?'⇄ ':''}${fmt(u.pence)}</span><small>${esc(sub)}</small></button>`};
   const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join(''),mv=mvs.map((u,i)=>row(u,outs.length+ins.length+i)).join('');
   $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')+(mv?`<div class="regsec">Moves</div>${mv}`:'')
@@ -2897,7 +2898,7 @@ function regFormOpen(on,b,outside){
   if(!on)return;
   const k=b&&(b.kind==='in'||b.kind==='move')?b.kind:'out';document.querySelector(`input[name=rgk][value=${k}]`).checked=true;
   $('#rgto').innerHTML=acctOpts(b&&ACCTS.includes(b.to)?b.to:(ACCTS.find(a=>a!==(b&&b.account||ACCTS[0]))||ACCTS[0]));rgKindUI();
-  $('#rgname').value=b&&b.name||'';$('#rgamt').value=b&&b.pence?(b.pence/100).toFixed(2):'';
+  $('#rgname').value=b&&b.name||'';$('#rgparty').value=b&&b.party||'';$('#rgamt').value=b&&b.pence?(b.pence/100).toFixed(2):'';
   $('#rgfreq').value=b&&FQ[b.freq]?b.freq:'monthly';
   const d=b&&b.due?ymd(b.due):todayStr();$('#rgdate').value=d;$('#rgdate').dataset.orig=d;$('#rgfreq').dataset.orig=$('#rgfreq').value;
   $('#rgcat').innerHTML=catOpts(b&&b.cat&&b.cat!=='income'?b.cat:(cats[0]?cats[0].id:''));
@@ -2908,7 +2909,7 @@ function regFormOpen(on,b,outside){
 function regDone(){const out=regOutside;regFormOpen(false);if(out)closeSheet();else renderRegulars();try{renderInsights();renderRegs()}catch(e){}}
 $('#regadd').onclick=()=>{closeSheet();setTimeout(()=>{location.hash='budgets';setTimeout(()=>{const r=$('#regsec');if(r)r.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})},360)},250)};
 $('#rgcancel').onclick=()=>{if(regOutside)closeSheet();regFormOpen(false)};
-function rgKindUI(){const k=regKind();$('#rgcatl').hidden=k!=='out';$('#rgtol').hidden=k!=='move';$('#rgacctt').textContent=k==='move'?'From':'Account';$('#rgname').placeholder=k==='move'?'e.g. Bills account top-up':k==='in'?'e.g. Salary':'e.g. Netflix'}
+function rgKindUI(){const k=regKind();$('#rgpartyl').hidden=k==='move';$('#rgpartyt').textContent=k==='in'?'Comes in from':'Paid to';$('#rgparty').placeholder=k==='in'?'e.g. your employer':'e.g. Netflix';$('#rgcatl').hidden=k!=='out';$('#rgtol').hidden=k!=='move';$('#rgacctt').textContent=k==='move'?'From':'Account';$('#rgname').placeholder=k==='move'?'e.g. Bills account top-up':k==='in'?'e.g. Salary':'e.g. Netflix'}
 document.querySelectorAll('input[name=rgk]').forEach(r=>r.addEventListener('change',rgKindUI));
 $('#rgsave').onclick=()=>{
   const name=$('#rgname').value.trim().slice(0,60),pence=toP($('#rgamt').value),kind=regKind(),freq=FQ[$('#rgfreq').value]?$('#rgfreq').value:'monthly',date=$('#rgdate').value;
@@ -2920,6 +2921,7 @@ $('#rgsave').onclick=()=>{
   if(ex&&date===$('#rgdate').dataset.orig&&freq===$('#rgfreq').dataset.orig){
     const n=new Date(),{o1,o2}=billOcc(ex,new Date(n.getFullYear(),n.getMonth(),n.getDate()));start=ex.start||ymd(o1||o2)}
   const bl={...(ex||{}),id:ex?ex.id:'r'+Date.now().toString(36),name,pence,kind,freq,start,day:Number(start.slice(8,10)),account:$('#rgacct').value||ACCTS[0]};
+  const party=$('#rgparty').value.trim().slice(0,60);if(kind!=='move'&&party)bl.party=party;else delete bl.party;
   if(kind==='move'){bl.from=bl.account;bl.to=$('#rgto').value;delete bl.cat;if(bl.from===bl.to){toast('Pick two different accounts');return}}
   else{delete bl.from;delete bl.to;if(kind==='in')delete bl.cat;else bl.cat=$('#rgcat').value||''}
   plans.bills=ex?plans.bills.map(x=>x.id===ex.id?bl:x):(plans.bills||[]).concat([bl]);
