@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=51</script>
+<script>window.FISK_VERSION=53</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -139,11 +139,11 @@ html,body{height:100%;overflow:hidden}
 .figs .fbtn{background:var(--card);border-radius:18px;padding:15px 16px;display:grid;gap:3px;border:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .figs .fbtn:active{transform:scale(.97)}.figs .fbtn span{color:var(--teal);font-weight:600}
 .figs .net{grid-column:1/-1;gap:8px}
-.nrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:0!important;background:none!important}
-.figs .nrow>*{display:grid;gap:2px;padding:0;background:none;border:0;font:inherit;color:var(--ink);text-align:left}
-.nrow span{font-size:13px;color:var(--mute)}.nrow b{font-size:19px;font-weight:600}
+.nrow{display:grid;grid-template-columns:1fr;gap:0;padding:0!important;background:none!important}
+.figs .nrow>*{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;background:none;border:0;border-radius:0;font:inherit;color:var(--ink);text-align:left;width:100%}
+.nrow span{font-size:15px;color:var(--mute)}.nrow b{font-size:17px;font-weight:600;white-space:nowrap}
 .nrow .nin{cursor:pointer;-webkit-tap-highlight-color:transparent}.nrow .nin span{color:var(--teal);font-weight:600}
-.nrow .nleft{text-align:right}.nrow .nleft b{color:var(--teal)}.net.neg .nleft b,.net.neg .nleft span{color:var(--claret)}
+.figs .nrow .nleft{border-top:1px solid var(--rule);margin-top:4px;padding-top:10px}.nrow .nleft span{font-weight:600;color:var(--ink)}.nrow .nleft b{font-size:22px;font-weight:700;color:var(--teal)}.net.neg .nleft b,.net.neg .nleft span{color:var(--claret)}
 .figs .net small{font-size:13px;color:var(--mute)}
 .figs .nbar,.nbar{display:block;height:8px;padding:0;border-radius:99px;background:var(--track);overflow:hidden;margin:6px 0 4px}.nbar i{display:block;height:100%;border-radius:99px;background:var(--teal);transition:width .5s}
 .net.neg .nbar i{background:var(--claret)}
@@ -270,7 +270,7 @@ ul{list-style:none;margin:0;padding:0}
   </div>
   <div class="figs">
       <div class="net" id="fnet">
-        <div class="nrow"><button type="button" class="nin" id="finbtn" aria-label="See all money in this month"><span>In ›</span><b class="num" id="fin">£0</b></button><div><span>Out</span><b class="num" id="fout">£0</b></div><div class="nleft"><span id="fnetl">Left</span><b class="num" id="fnetv">£0</b></div></div>
+        <div class="nrow"><button type="button" class="nin" id="finbtn" aria-label="See all money in this month"><span>Money in ›</span><b class="num" id="fin">£0</b></button><div><span>Money out</span><b class="num" id="fout">£0</b></div><div class="nleft"><span id="fnetl">Left over</span><b class="num" id="fnetv">£0</b></div></div>
         <div class="nbar"><i id="fnetbar"></i></div><small id="fnets" hidden></small>
       </div>
       <i hidden id="fbud"></i><i hidden id="fcar"></i>
@@ -1147,7 +1147,7 @@ function renderOverview(){
   {const allOut=mt.filter(isOut).reduce((a,t)=>a+(Number(t.pence)||0),0),net=inc-allOut,neg=net<0;
    $('#fnet').classList.toggle('neg',neg);
    $('#fnetbar').style.width=(inc>0?Math.min(100,allOut/inc*100):(allOut?100:0)).toFixed(1)+'%';
-   $('#fout').textContent=fmt(allOut);$('#fnetl').textContent=neg?'Overspent':'Left';$('#fnetv').textContent=fmt(Math.abs(net))}$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);$('#fout').textContent=fmt(spent);
+   $('#fout').textContent=fmt(allOut);$('#fnetl').textContent=neg?'Overspent':'Left over';$('#fnetv').textContent=fmt(Math.abs(net))}$('#fbud').textContent=fmt(budget);$('#fcar').textContent=fmt(inPots);
   const pct=base>0?Math.min(1,spent/base):(spent?1:0);
   $('#rf').setAttribute('stroke-dasharray',(pct*314.16).toFixed(1)+' 314.16');
   $('#rp').textContent=Math.round(base>0?spent/base*100:0)+'%';
