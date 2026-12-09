@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=41</script>
+<script>window.FISK_VERSION=43</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -270,7 +270,7 @@ ul{list-style:none;margin:0;padding:0}
 
 <section class="band" id="potsec" hidden><div class="wrap card">
   <div class="h"><h2>Pots</h2><span class="mutep num" id="potsum" style="font-size:14px"></span></div>
-  <p class="mutep" style="margin:2px 0 4px;font-size:14px">Compound budgets. What you don't spend builds up here, kept out of your monthly budget.</p>
+  <p class="mutep" style="margin:2px 0 4px;font-size:14px">Compound budgets, kept out of your monthly budget. Tap a pot to set what's really in it.</p>
   <div id="pots"></div>
 </div></section>
 
@@ -315,6 +315,12 @@ ul{list-style:none;margin:0;padding:0}
   <input id="bq" type="search" placeholder="Find a budget" aria-label="Find a budget">
   <div id="blist"></div>
   <button class="addb" id="addb" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a budget</button>
+</div></div>
+<div class="band" id="regsec"><div class="wrap card">
+  <h2>Regular payments &amp; moves</h2>
+  <p class="mutep" style="margin:6px 0 0">Bills, income and money you move on a schedule. Log any of them with one tap from Log money.</p>
+  <div id="rlist"></div>
+  <button class="addb" id="addr" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a regular payment or move</button>
 </div></div>
 <div class="band"><div class="wrap card">
   <h2>Going into each account monthly</h2>
@@ -486,7 +492,7 @@ ul{list-style:none;margin:0;padding:0}
 </div></div>
 
 <div class="band"><div class="wrap card">
-  <div class="h" style="margin:0"><h2>Upcoming payments</h2><button class="link" id="addbill" type="button">+ Add</button></div>
+  <div class="h" style="margin:0"><h2>Coming up</h2><a class="link" href="#budgets" id="ireglink">Manage</a></div>
   <div id="ibills" style="margin-top:8px"></div>
   <p class="isub" id="ibillnote" style="margin:10px 0 0"></p>
 </div></div>
@@ -561,7 +567,7 @@ ul{list-style:none;margin:0;padding:0}
 .regsec{font-size:13px;font-weight:600;color:var(--mute);margin:10px 4px 0;text-transform:uppercase;letter-spacing:.04em}
 .regempty{font-size:14px;color:var(--mute);text-align:center;margin:2px 8px 10px;line-height:1.45}
 .regform{display:grid;gap:12px;padding:14px;margin:8px 0 14px;border:1px solid var(--rule);border-radius:18px;background:var(--field)}
-.rgseg{display:flex;width:100%;margin:0}.rgseg label{flex:1;text-align:center}
+.rgseg{display:flex;width:100%;margin:0}.rgseg label{flex:1;text-align:center;min-width:0}.rgseg span{padding:9px 4px;white-space:nowrap;font-size:15px}
 .rgrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rgmoney{border:1px solid var(--rule);border-radius:12px;background:var(--card);padding-left:10px;font-weight:600}.rgmoney input{border:0;background:none;padding-left:2px}
 .regform input,.regform .fselb{background:var(--card)}
@@ -579,6 +585,8 @@ ul{list-style:none;margin:0;padding:0}
 .rsbg{position:fixed;inset:0;z-index:41;background:rgba(10,20,15,.5);opacity:0;transition:opacity .25s}.rsbg.on{opacity:1}
 .rsdlg{position:fixed;left:50%;top:50%;z-index:42;width:min(92%,420px);background:var(--card);border-radius:24px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);transform:translate(-50%,-46%) scale(.96);opacity:0;transition:transform .3s cubic-bezier(.3,.8,.25,1),opacity .2s}
 .rsdlg.on{transform:translate(-50%,-50%);opacity:1}
+.pdrow{background:var(--field);border-radius:14px;padding:12px 14px;margin:8px 0}.pdrow b{font-size:18px}.pdrow small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+#pddlg .rsbtns{margin-top:14px}
 .rsdlg h2{margin:0 0 8px}.rsdlg ul{margin:8px 0 14px;padding-left:20px;list-style:disc;color:var(--mute);font-size:14px}.rsdlg li{margin:4px 0}
 .rsconf{display:grid;gap:6px;font-size:14px;color:var(--mute)}.rsconf input{text-transform:uppercase;letter-spacing:.1em}
 .rsbtns{display:flex;gap:10px;margin-top:16px}.rsbtns>*{flex:1;min-height:48px}
@@ -750,16 +758,17 @@ ul{list-style:none;margin:0;padding:0}
       <div id="regwrap">
         <button type="button" class="reghint" id="reghint"><span>Regular payments</span><i aria-hidden="true"></i></button>
         <div class="reglist" id="reglist"></div>
-        <button type="button" class="addrow" id="regadd">Add a regular payment</button>
+        <button type="button" class="addrow" id="regadd">Set up regular payments and moves</button>
         <div class="regform" id="regform" hidden>
-          <div class="seg rgseg" role="radiogroup" aria-label="Type"><label><input type="radio" name="rgk" value="out" checked><span>Going out</span></label><label><input type="radio" name="rgk" value="in"><span>Coming in</span></label></div>
+          <div class="seg rgseg" role="radiogroup" aria-label="Type"><label><input type="radio" name="rgk" value="out" checked><span>Going out</span></label><label><input type="radio" name="rgk" value="in"><span>Coming in</span></label><label><input type="radio" name="rgk" value="move"><span>Move</span></label></div>
           <label class="fl">Name<input id="rgname" maxlength="60" placeholder="e.g. Netflix or Salary" autocomplete="off"></label>
           <div class="rgrow"><label class="fl">Amount<span class="money rgmoney">£<input id="rgamt" inputmode="decimal" placeholder="0.00"></span></label><label class="fl">How often<select id="rgfreq"><option value="weekly">Every week</option><option value="2weekly">Every 2 weeks</option><option value="4weekly">Every 4 weeks</option><option value="monthly" selected>Every month</option><option value="quarterly">Every 3 months</option><option value="yearly">Every year</option></select></label></div>
           <label class="fl">Next payment<input id="rgdate" type="date"></label>
           <label class="fl" id="rgcatl">Budget<select id="rgcat"></select></label>
-          <label class="fl">Account<select id="rgacct"></select></label>
+          <label class="fl"><span id="rgacctt">Account</span><select id="rgacct"></select></label>
+          <label class="fl" id="rgtol" hidden>To<select id="rgto"></select></label>
           <div class="rgbtns"><button type="button" class="ghost" id="rgcancel">Cancel</button><button type="button" class="go" id="rgsave">Save</button></div>
-          <button type="button" class="delb" id="rgdel" hidden style="margin:0">Remove this regular payment</button>
+          <button type="button" class="delb" id="rgdel" hidden style="margin:0">Remove this</button>
         </div>
       </div>
     </div>
@@ -777,6 +786,12 @@ ul{list-style:none;margin:0;padding:0}
   </form>
 </div>
 <div class="sbg" id="bsbg" hidden></div>
+<div class="rsbg" id="pdbg" hidden></div>
+<div class="rsdlg" id="pddlg" role="dialog" aria-modal="true" aria-labelledby="pdtitle" hidden>
+  <h2 id="pdtitle">Payday!</h2>
+  <div id="pdbody"></div>
+  <div class="rsbtns"><button class="ghost" type="button" id="pdno">Not now</button><button class="go" type="button" id="pdyes" style="margin:0">Move it</button></div>
+</div>
 <div class="sheet" id="bsheet" role="dialog" aria-modal="true" aria-labelledby="btitle" hidden>
   <div class="grab" aria-hidden="true"></div>
   <div class="shead"><span></span><h2 id="btitle">Edit budget</h2><button type="button" class="ib" id="bclose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -788,6 +803,7 @@ ul{list-style:none;margin:0;padding:0}
       <div class="flab">Comes out of</div>
       <div class="opts" id="bacct" style="margin-top:0"></div>
       <label class="switch" style="margin-top:18px"><span><b>Compound pot</b><small>Unspent money, or an overspend, builds up in a pot and stays out of your monthly budget. Keep it in savings by choosing your savings account above. Off: it starts fresh each month.</small></span><input type="checkbox" id="broll" aria-label="Compound"></label>
+      <label class="fl" id="bopenl" hidden style="margin-top:14px">In the pot right now (£)<input id="bopen" inputmode="decimal" placeholder="0.00"><small class="mutep" style="font-size:13px;margin-top:4px">From now on it goes up when you log the pot transfer and down when you spend from it.</small></label>
       <button type="button" class="delb" id="bdel">Delete this budget</button>
     </div>
     <div class="sfoot"><button class="go" type="submit" id="bsave">Save</button></div>
@@ -842,13 +858,29 @@ function goLocal(){
 let catChain=Promise.resolve();
 function saveCats(){
   if(!store){lsSave();return}
-  const body={start,cats:cats.map(c=>({id:c.id,name:c.name,account:c.account,limit:c.limit||0,roll:!!c.roll}))};
+  const body={start,cats:cats.map(c=>({id:c.id,name:c.name,account:c.account,limit:c.limit||0,roll:!!c.roll,...(c.open!=null?{open:c.open,openAt:c.openAt||0,openDate:c.openDate||''}:{})}))};
   catChain=catChain.then(()=>store.doc('meta/budget').set(body)).catch(fail);
 }
 async function addTx(t){
   if(store){await store.collection('tx').doc().set(t)}
   else{txs.push({...t,id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});lsSave();render()}
+  if(t&&t.kind==='in'&&!t.pot)setTimeout(()=>{try{maybePayday(t)}catch(e){console.warn(e)}},900);
 }
+let pdFills=[];
+function maybePayday(t){
+  const cur=todayStr().slice(0,7);let asked='';try{asked=localStorage.getItem('fisk.payday.'+ssidKey())||''}catch(e){}
+  if(asked===cur||readOnly)return;
+  const fills=potFills().filter(f=>!f.paid&&f.from!==f.to);if(!fills.length)return;
+  const need=fills.reduce((a,f)=>a+f.pence,0);
+  const regInc=(plans.bills||[]).some(b=>b.kind==='in'&&pkey(b.name)===pkey(t.party||t.desc||''));
+  if(!regInc&&(Number(t.pence)||0)<need)return;
+  pdFills=fills;
+  $('#pdbody').innerHTML=`<p style="margin:0 0 6px">Time to fill your pots.</p>`+fills.map(f=>`<div class="pdrow"><b>${fmt(f.pence)}</b> from ${esc(f.from)} to ${esc(f.to)}<small>${f.potNames.map((n,i)=>esc(n)+' '+fmt(Object.values(f.pots)[i])).join(' · ')}</small></div>`).join('');
+  const bg=$('#pdbg'),d=$('#pddlg');bg.hidden=d.hidden=false;requestAnimationFrame(()=>{bg.classList.add('on');d.classList.add('on')});
+}
+function ssidKey(){try{return (window.FISK_SHEET||localStorage.getItem('fisk.ssid')||'local').slice(0,12)}catch(e){return 'local'}}
+function closePayday(mark){const bg=$('#pdbg'),d=$('#pddlg');bg.classList.remove('on');d.classList.remove('on');setTimeout(()=>{bg.hidden=d.hidden=true},300);
+  if(mark)try{localStorage.setItem('fisk.payday.'+ssidKey(),todayStr().slice(0,7))}catch(e){}}
 async function delTx(id){if(store)await store.doc('tx/'+id).delete();else{txs=txs.filter(t=>t.id!==id);lsSave();render()}}
 async function restoreTx(t){const {id,...body}=t;if(store)await store.doc('tx/'+id).set(body);else{txs.push(t);lsSave();render()}}
 function fail(e){
@@ -901,11 +933,20 @@ function potSplitHtml(a,bal){
     ${free<0?`<p class="pswarn">Your pots add up to more than this account holds. Top it up by ${fmt(-free)} or check the balance.</p>`:''}</div>`;
 }
 /* per-budget figures for a month, with compound carry-over from the start month */
+const potReal=c=>c.roll&&c.open!=null;
+const potCounts=(c,t)=>t.at?t.at>(c.openAt||0):String(t.date)>=String(c.openDate||'');
 function stats(mk){
   const sp={};
   txs.forEach(t=>{if(!isOut(t))return;const k=t.cat+'|'+String(t.date).slice(0,7);sp[k]=(sp[k]||0)+(Number(t.pence)||0)});
   const past=[];for(let k=start,i=0;k<mk&&i<240;k=addMonth(k,1),i++)past.push(k);
   return cats.map(c=>{
+    if(potReal(c)){
+      let before=Number(c.open)||0,inNow=0,spNow=0;
+      txs.forEach(t=>{if(!potCounts(c,t))return;const m=String(t.date).slice(0,7),v=Number(t.pence)||0;
+        if(t.kind==='transfer'&&t.pot&&t.pots&&t.pots[c.id]){const f=Number(t.pots[c.id])||0;if(m<mk)before+=f;else if(m===mk)inNow+=f}
+        else if(isOut(t)&&t.cat===c.id){if(m<mk)before-=v;else if(m===mk)spNow+=v}});
+      return {c,carry:before,avail:before+inNow,spent:spNow,real:true};
+    }
     const carry=c.roll?past.reduce((a,k)=>a+(c.limit||0)-(sp[c.id+'|'+k]||0),0):0;
     return {c,carry,avail:(c.limit||0)+carry,spent:sp[c.id+'|'+mk]||0};
   });
@@ -1082,7 +1123,7 @@ function renderOverview(){
   const potRow=({c,avail,spent:s})=>{
     const bal=avail-s,w=avail>0?Math.min(100,s/avail*100):(s?100:0);
     const sub=`<span class="num">+${fmt(c.limit||0)} a month</span>`+(s?`<span class="num">${fmt(s)} spent this month</span>`:'')+`<span>${esc(SHORT[c.account]||c.account)}</span>`;
-    return `<div class="row${bal<0?' over':''}"><div class="rl"><div><div class="rn">${esc(c.name)}</div><div class="rs">${sub}</div></div><div class="rv"><b class="num">${fmt(Math.abs(bal))}</b><small>${bal<0?'over':'in the pot'}</small></div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`};
+    return `<div class="row${bal<0?' over':''}" data-pot="${esc(c.id)}" role="button" tabindex="0"><div class="rl"><div><div class="rn">${esc(c.name)}${potReal(c)?'':' <span class="tag">Estimate</span>'}</div><div class="rs">${sub}</div></div><div class="rv"><b class="num">${fmt(Math.abs(bal))}</b><small>${bal<0?'over':'in the pot'}</small></div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`};
   $('#potsec').hidden=!pots.length;
   const potHtml=pots.slice().sort((a,b)=>(b.avail-b.spent)-(a.avail-a.spent)).map(potRow),pex=potHtml.length-3;
   $('#pots').innerHTML=potHtml.slice(0,3).join('')+(pex>0?`<div class="catmore${potsOpen?' open':''}" id="potmore"><div>${potHtml.slice(3).join('')}</div></div>
@@ -1139,7 +1180,27 @@ function renderOverview(){
   $('#count').textContent=mt.length?`${mt.length} ${mt.length===1?'entry':'entries'}${q?` · ${shown.length} shown`:''}`:'';
 }
 
+function renderRegs(){
+  const box=$('#rlist');if(!box)return;
+  const ups=upcoming().filter(u=>u.manual||u.auto),chev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const grp=[['out','Going out'],['in','Coming in'],['move','Moves']];
+  box.innerHTML=grp.map(([k,lab])=>{const xs=ups.filter(u=>(u.kind||'out')===k);if(!xs.length)return '';
+    return `<div class="regsec" style="margin-top:14px">${lab}</div>`+xs.map(u=>{
+      const nx=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+      const where=k==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):(SHORT[u.account]||u.account||'');
+      const sub=[FQ[u.freq]?FQ[u.freq].label:'Every month','next '+nx,where].filter(Boolean).map(esc).join(' · ');
+      return `<button type="button" class="bcard" ${u.auto?`data-auto="1"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')
+    ||'<p class="mutep" style="margin-top:12px">Nothing yet. Add your bills, your pay and any money you move each month.</p>';
+  $('#addr').hidden=readOnly;
+}
+$('#rlist').addEventListener('click',e=>{
+  const b=e.target.closest('.bcard');if(!b||readOnly)return;
+  if(b.dataset.auto){toast('Worked out from your pots: each pot’s monthly amount, moved on payday.');return}
+  const u=upcoming().find(x=>x.id===b.dataset.rid);if(u){openSheet();regFormOpen(true,u,true)}
+});
+$('#addr').onclick=()=>{openSheet();regFormOpen(true,null,true)};
 function renderBudgets(){
+  try{renderRegs()}catch(e){console.warn(e)}
   const ql=($('#bq').value||'').trim().toLowerCase();
   const list=cats.filter(c=>!ql||c.name.toLowerCase().includes(ql));
   const chev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -1190,8 +1251,29 @@ function billCovered(b,o){
   const sd=ymd(o),f=FQ[b.freq]||FQ.monthly,h=f.days?Math.floor(f.days/2):f.months*15;
   if(b.lastDue&&b.lastDue>=sd)return true;
   if((!b.freq||b.freq==='monthly')&&b.paid===sd.slice(0,7))return true;
+  if(b.kind==='move'){const lo=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()-h)),hi=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()+h));
+    return txs.some(t=>t.kind==='transfer'&&!t.pot&&String(t.date)>=lo&&String(t.date)<hi&&pkey(t.desc||'')===pkey(b.name))}
   const lo=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()-h)),hi=ymd(new Date(o.getFullYear(),o.getMonth(),o.getDate()+h));
   return txs.some(t=>(b.kind==='in'?t.kind==='in':isOut(t))&&String(t.date)>=lo&&String(t.date)<hi&&pkey(partyOf(t)||t.desc||'')===pkey(b.name));
+}
+/* automatic "fill pots" moves: one per account that holds pots, due on payday */
+function potFills(t0){
+  const by={};cats.filter(c=>c.roll&&(c.limit||0)>0).forEach(c=>{(by[c.account]=by[c.account]||[]).push(c)});
+  const now=t0||new Date(),cur=todayStr().slice(0,7),inc=(plans.bills||[]).find(b=>b.kind==='in');
+  const pday=inc?(inc.start?Number(String(inc.start).slice(8,10)):Number(inc.day)||1):1;
+  const t00=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  return Object.entries(by).filter(([a])=>ACCTS.includes(a)).map(([acc,cs])=>{
+    const paid=txs.some(t=>t.kind==='transfer'&&t.pot&&t.to===acc&&String(t.date).startsWith(cur));
+    const mo=paid?1:0,y=now.getFullYear(),m=now.getMonth()+mo,due=new Date(y,m,Math.min(pday,new Date(y,m+1,0).getDate()));
+    const from=(plans.potFrom&&plans.potFrom[acc])||(inc&&inc.account&&inc.account!==acc?inc.account:ACCTS.find(a=>a!==acc)||acc);
+    return {id:'pots:'+acc,name:'Fill pots → '+(SHORT[acc]||acc),kind:'move',from,to:acc,account:from,pence:cs.reduce((a,c)=>a+(c.limit||0),0),
+      pots:Object.fromEntries(cs.map(c=>[c.id,c.limit||0])),potNames:cs.map(c=>c.name),due,paid,days:Math.round((due-t00)/864e5),manual:false,auto:true,freq:'monthly'};
+  });
+}
+function regTx(u){
+  const b={date:todayStr(),desc:u.name,pence:u.pence,by:me,at:Date.now()};
+  if(u.kind==='move')return {...b,kind:'transfer',from:u.from||u.account,to:u.to,...(u.auto?{pot:true,pots:u.pots}:{})};
+  return {...b,party:u.name,kind:u.kind==='in'?'in':'out',cat:u.kind==='in'?'income':(u.cat||''),account:u.account||ACCTS[0]};
 }
 function upcoming(){
   const cur=todayStr().slice(0,7),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -1201,7 +1283,7 @@ function upcoming(){
     else if(billCovered(b,o2)){due=o3;paid=true}
     else{due=o2;paid=!!o1}
     return {...b,due,paid,days:Math.round((due-t0)/864e5),manual:true};
-  });
+  }).concat(potFills(t0));
   // spot repeating payments: same payee and amount in 2+ of the last 3 months
   const names=new Set(list.map(b=>pkey(b.name)));
   const last3=mkeys(4).slice(0,3),grp={};
@@ -1279,7 +1361,7 @@ function renderInsights(){
   // this month
   const up0=upcoming(),fixed=new Set(up0.map(u=>pkey(u.name)));
   const spent=spentIn(cur),fixedSpent=txs.filter(t=>isOut(t)&&String(t.date).startsWith(cur)&&fixed.has(pkey(partyOf(t)))).reduce((a,t)=>a+(Number(t.pence)||0),0);
-  const stillDue=up0.filter(u=>!u.paid&&u.due.getMonth()===now.getMonth()&&u.due.getFullYear()===now.getFullYear()).reduce((a,u)=>a+(Number(u.pence)||0),0);
+  const stillDue=up0.filter(u=>u.kind!=='in'&&u.kind!=='move'&&!u.paid&&u.due.getMonth()===now.getMonth()&&u.due.getFullYear()===now.getFullYear()).reduce((a,u)=>a+(Number(u.pence)||0),0);
   const pace=Math.round(spent+(spent-fixedSpent)/day*(dim-day)+stillDue),last=addMonth(cur,-1),lastSame=spentIn(last,null,day);
   const budget=st.reduce((a,x)=>a+(x.c.roll?(x.c.limit||0):x.avail),0);
   $('#ispent').textContent=fmt(spent);$('#ipace').textContent=fmt(pace);
@@ -1295,10 +1377,11 @@ function renderInsights(){
   const up=upcoming();lastUp=up;
   $('#ibills').innerHTML=up.slice(0,12).map((u,i)=>{
     const when=u.days===0?'Today':u.days===1?'Tomorrow':u.days<0?Math.abs(u.days)+' days late':'In '+u.days+' days';
-    const can=!readOnly&&u.manual&&!u.paid&&u.days<=7;
-    return `<div class="bill${u.days<=3&&!u.paid?' soon':''}"><div class="bday"><b>${u.due.getDate()}</b><small>${esc(u.due.toLocaleDateString('en-GB',{month:'short'}))}</small></div><div class="t"${readOnly?'':` data-editbill="${i}" role="button" tabindex="0"`}><b>${esc(u.name)}${u.manual?'':' <span class="tag">Spotted</span>'}</b><small>${esc(when)}${u.freq&&u.freq!=='monthly'?' · '+esc(FQ[u.freq].label.toLowerCase()):''}${u.account?' · '+esc(SHORT[u.account]||u.account):''}${u.paid?' · logged':''}</small></div><div class="bact"><span class="num" style="font-weight:600${u.kind==='in'?';color:var(--teal)':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span>${can?`<button class="ghost" type="button" data-paybill="${esc(u.id)}">Paid</button>`:''}${u.manual&&!readOnly?`<button class="x" type="button" data-delbill="${esc(u.id)}" aria-label="Remove ${esc(u.name)}">×</button>`:''}</div></div>`}).join('')||'<p class="isub">No regular payments yet. Add your bills, or they\'ll be spotted once they repeat for two months.</p>';
-  const due30=up.filter(u=>!u.paid&&u.days>=0&&u.days<=30).reduce((a,u)=>a+(Number(u.pence)||0),0);
-  $('#ibillnote').textContent=due30?`${fmt(due30)} due in the next 30 days.`:'';
+    const where=u.kind==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):(SHORT[u.account]||u.account||'');
+    return `<div class="bill${u.days<=3&&!u.paid?' soon':''}"><div class="bday"><b>${u.due.getDate()}</b><small>${esc(u.due.toLocaleDateString('en-GB',{month:'short'}))}</small></div><div class="t"><b>${esc(u.name)}${u.manual||u.auto?'':' <span class="tag">Spotted</span>'}</b><small>${esc(when)}${where?' · '+esc(where):''}${u.paid?' · logged':''}</small></div><div class="bact"><span class="num" style="font-weight:600${u.kind==='in'?';color:var(--teal)':''}">${u.kind==='in'?'+':u.kind==='move'?'⇄ ':''}${fmt(u.pence)}</span></div></div>`}).join('')||'<p class="isub">Nothing coming up yet. Set up regular payments on the Budgets page, and Fisk adds anything it sees repeating for two months.</p>';
+  const nx=up.filter(u=>!u.paid&&u.days>=0&&u.days<=30),sum=k=>nx.filter(u=>(u.kind||'out')===k).reduce((a,u)=>a+(Number(u.pence)||0),0);
+  const o30=sum('out'),i30=sum('in'),m30=sum('move');
+  $('#ibillnote').textContent=nx.length?'Next 30 days: '+[o30?fmt(o30)+' out':'',i30?fmt(i30)+' in':'',m30?fmt(m30)+' moved':''].filter(Boolean).join(' · '):'';
   // movers
   const prev3=mkeys(4).slice(0,3);
   const mv=cats.map(c=>{const now=spentIn(cur,c.id);const avg3=prev3.reduce((a,k)=>a+spentIn(k,c.id,day),0)/3;return {c,now,avg3,diff:now-avg3}})
@@ -1321,14 +1404,8 @@ function renderInsights(){
 }
 $('[data-view="insights"]').addEventListener('click',async e=>{
   const t=e.target;
-  if(t.closest('#addbill')){if(readOnly)return;openSheet();regFormOpen(true,null,true);return}
-  const del=t.closest('[data-delbill]');if(del){const i=plans.bills.findIndex(b=>b.id===del.dataset.delbill);if(i<0)return;const [gone]=plans.bills.splice(i,1);savePlans();renderInsights();toast('Removed '+gone.name,async()=>{plans.bills.splice(i,0,gone);savePlans();renderInsights()});return}
-  const pay=t.closest('[data-paybill]');if(pay){const bl=plans.bills.find(b=>b.id===pay.dataset.paybill);if(!bl)return;pay.disabled=true;
-    const u=lastUp.find(x=>x.id===bl.id);
-    try{await addTx({date:todayStr(),desc:bl.name,party:bl.name,pence:bl.pence,kind:bl.kind==='in'?'in':'out',cat:bl.kind==='in'?'income':(bl.cat||''),account:bl.account||ACCTS[0],by:me,at:Date.now()});if(u)bl.lastDue=ymd(u.due);savePlans();renderInsights();toast(`Logged ${fmt(bl.pence)} · ${bl.name}`)}catch(err){fail(err);pay.disabled=false}return}
-  const ed=t.closest('[data-editbill]');if(ed&&!readOnly){const u=lastUp[+ed.dataset.editbill];if(!u)return;openSheet();regFormOpen(true,u.manual?u:{...u,id:null},true)}
+  if(t.closest('#ireglink')){setTimeout(()=>{const r=$('#regsec');if(r)r.scrollIntoView({block:'start'})},380)}
 });
-$('#ibills').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-editbill]'))e.target.click()});
 
 /* ---------- history ---------- */
 let hq='',party=null;
@@ -1542,6 +1619,8 @@ function openBudget(id){
   $('#blimit').value=c&&c.limit?(c.limit/100).toFixed(2):'';
   bAcct=c?c.account:ACCTS[0];renderBAcct();
   $('#broll').checked=c?!!c.roll:false;
+  const pb=c&&c.roll?(potsNow().find(x=>x.c.id===c.id)||{}).bal:0;
+  $('#bopen').value=c&&c.roll&&(c.open!=null||pb)?((pb||0)/100).toFixed(2):'';$('#bopen').dataset.orig=$('#bopen').value;$('#bopenl').hidden=!$('#broll').checked;
   $('#bdel').hidden=!c;
   bsheet.hidden=bsbg.hidden=false;bsheet.querySelector('.step').scrollTop=0;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{bsheet.classList.add('open');bsbg.classList.add('open')}));
@@ -1558,8 +1637,10 @@ $('#budform').addEventListener('submit',e=>{
   e.preventDefault();
   const name=$('#bname').value.trim().slice(0,50);if(!name){toast('Give the budget a name');$('#bname').focus();return}
   const p=toP($('#blimit').value),limit=p>0?p:0,roll=$('#broll').checked;
-  if(bEdit){const c=cats.find(x=>x.id===bEdit);if(c)Object.assign(c,{name,limit,account:bAcct,roll})}
-  else cats.push({id:'b'+Date.now().toString(36),name,account:bAcct,limit,roll});
+  const ov=$('#bopen').value.trim(),opv=toP(ov),openSet=roll&&(ov!==$('#bopen').dataset.orig||!bEdit);
+  const opening=openSet?{open:isFinite(opv)?opv:0,openAt:Date.now(),openDate:todayStr()}:null;
+  if(bEdit){const c=cats.find(x=>x.id===bEdit);if(c){Object.assign(c,{name,limit,account:bAcct,roll},opening||{});if(!roll){delete c.open;delete c.openAt;delete c.openDate}}}
+  else cats.push({id:'b'+Date.now().toString(36),name,account:bAcct,limit,roll,...(opening||{})});
   saveCats();render();closeBudget();toast((bEdit?'Saved ':'Added ')+name);
 });
 $('#bdel').onclick=()=>{
@@ -1568,6 +1649,7 @@ $('#bdel').onclick=()=>{
   toast('Deleted '+gone.name,async()=>{cats.splice(i,0,gone);saveCats();render()});
 };
 
+$('#broll').addEventListener('change',()=>{$('#bopenl').hidden=!$('#broll').checked});
 /* ---------- budget guessing (plain code, no Claude) ---------- */
 let learned={items:{},stores:{}};
 const nk=s=>String(s||'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
@@ -2015,7 +2097,7 @@ function SheetStore(ssid){
       const sig=c=>[String(c.name).toLowerCase(),c.limit||0,c.account,!!c.roll].join('|');
       if(fromSheet.map(sig).join('~')!==(cur.cats||[]).map(sig).join('~')){
         const used=new Set();
-        const cats2=fromSheet.map((c,k)=>{const old=(cur.cats||[]).find(o=>!used.has(o.id)&&String(o.name).toLowerCase()===c.name.toLowerCase());const id=old?old.id:'b'+Date.now().toString(36)+k;used.add(id);return {id,...c}});
+        const cats2=fromSheet.map((c,k)=>{const old=(cur.cats||[]).find(o=>!used.has(o.id)&&String(o.name).toLowerCase()===c.name.toLowerCase());const id=old?old.id:'b'+Date.now().toString(36)+k;used.add(id);const keep=old&&old.open!=null?{open:old.open,openAt:old.openAt,openDate:old.openDate}:{};return {id,...c,...keep}});
         nm.budget={...cur,cats:cats2,start:cur.start||todayStr().slice(0,7)};out.push(['budget',nm.budget]);
       }
     }
@@ -2694,6 +2776,7 @@ $('#cats').addEventListener('click',e=>{
   if(!catsOpen){const r=$('#cats').getBoundingClientRect();if(r.top<0)$('#cats').closest('.card').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
 });
 $('#pots').addEventListener('click',e=>{
+  const pr=e.target.closest('[data-pot]');if(pr&&!readOnly){openBudget(pr.dataset.pot);return}
   const b=e.target.closest('#pottog');if(!b)return;
   potsOpen=!potsOpen;const m=$('#potmore'),n=m.querySelectorAll(':scope>div>.row').length;
   m.classList.toggle('open',potsOpen);b.setAttribute('aria-expanded',potsOpen);
@@ -2765,6 +2848,12 @@ $('#rsyes').onclick=async()=>{
   location.hash='';location.reload();
 };
 
+$('#pdno').onclick=()=>closePayday(true);$('#pdbg').onclick=()=>closePayday(true);
+$('#pdyes').onclick=async()=>{
+  const fs=pdFills.slice();closePayday(true);let n=0;
+  for(const f of fs){try{await addTx(regTx(f));n+=f.pence}catch(err){fail(err)}}
+  if(n)toast(`Moved ${fmt(n)} into your pots`);
+};
 /* ---------- regular payments in the log sheet ---------- */
 function regularIncome(){
   const cur=todayStr().slice(0,7),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -2782,18 +2871,18 @@ function regularIncome(){
 }
 let regItems=[];
 function renderRegulars(){
-  const ups=upcoming(),outs=ups.filter(u=>u.kind!=='in').map(u=>({...u,kind:'out'}));
+  const ups=upcoming(),outs=ups.filter(u=>u.kind!=='in'&&u.kind!=='move').map(u=>({...u,kind:'out'}));
   const mIns=ups.filter(u=>u.kind==='in'),seen=new Set(mIns.map(u=>pkey(u.name)));
-  const ins=mIns.concat(regularIncome().filter(u=>!seen.has(pkey(u.name))));
-  regItems=outs.concat(ins);
+  const ins=mIns.concat(regularIncome().filter(u=>!seen.has(pkey(u.name)))),mvs=ups.filter(u=>u.kind==='move');
+  regItems=outs.concat(ins,mvs);
   $('#regwrap').hidden=readOnly;
   const row=(u,i)=>{
     const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged · next '+dd:u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
-    const sub=[when,u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
-    return `<div class="reg${u.paid?' done':''}"><div class="t" data-regedit="${i}"><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':'Paid'}</button></div>`};
-  const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join('');
-  $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')
-    ||'<p class="regempty">Nothing here yet. Add the bills and income you get every month, then log them with one tap. Fisk also adds payments it sees repeating.</p>';
+    const sub=[when,u.kind==='move'?(u.auto?u.potNames.join(', '):(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to)):u.kind==='in'?(u.account?SHORT[u.account]||u.account:''):catName(u.cat)].filter(Boolean).join(' · ');
+    return `<div class="reg${u.paid?' done':''}"><div class="t"${u.manual?` data-regedit="${i}"`:''}><b>${esc(u.name)}</b><small>${esc(sub)}</small></div><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':''}${fmt(u.pence)}</span><button type="button" class="go1${u.kind==='in'?' in':''}" data-reg="${i}">${u.paid?'Done':u.kind==='in'?'Came in':u.kind==='move'?'Moved':'Paid'}</button></div>`};
+  const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join(''),mv=mvs.map((u,i)=>row(u,outs.length+ins.length+i)).join('');
+  $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')+(mv?`<div class="regsec">Moves</div>${mv}`:'')
+    ||'<p class="regempty">Nothing here yet. Set up your bills, income and regular moves on the Budgets page, then log them here with one tap.</p>';
 }
 function regKind(){return (document.querySelector('input[name=rgk]:checked')||{}).value||'out'}
 let regEdit=null,regOutside=false;
@@ -2801,9 +2890,10 @@ function regFormOpen(on,b,outside){
   regEdit=on&&b&&b.id?b.id:null;regOutside=!!(on&&outside);
   sheet.classList.toggle('regmode',!!on);
   $('#regform').hidden=!on;$('#regadd').hidden=!!on;$('#rgdel').hidden=!regEdit;
-  if(sIdx===0)$('#stitle').textContent=on?(regEdit?'Edit regular payment':'Add a regular payment'):'Log money';
+  if(sIdx===0)$('#stitle').textContent=on?(regEdit?'Edit regular item':'New regular payment or move'):'Log money';
   if(!on)return;
-  const k=b&&b.kind==='in'?'in':'out';document.querySelector(`input[name=rgk][value=${k}]`).checked=true;$('#rgcatl').hidden=k==='in';
+  const k=b&&(b.kind==='in'||b.kind==='move')?b.kind:'out';document.querySelector(`input[name=rgk][value=${k}]`).checked=true;
+  $('#rgto').innerHTML=acctOpts(b&&ACCTS.includes(b.to)?b.to:(ACCTS.find(a=>a!==(b&&b.account||ACCTS[0]))||ACCTS[0]));rgKindUI();
   $('#rgname').value=b&&b.name||'';$('#rgamt').value=b&&b.pence?(b.pence/100).toFixed(2):'';
   $('#rgfreq').value=b&&FQ[b.freq]?b.freq:'monthly';
   const d=b&&b.due?ymd(b.due):todayStr();$('#rgdate').value=d;$('#rgdate').dataset.orig=d;$('#rgfreq').dataset.orig=$('#rgfreq').value;
@@ -2812,10 +2902,11 @@ function regFormOpen(on,b,outside){
   const st=$('#regform').closest('.step');st.scrollTop=0;
   if(!regEdit&&!(b&&b.name))setTimeout(()=>$('#rgname').focus(),380);
 }
-function regDone(){const out=regOutside;regFormOpen(false);if(out)closeSheet();else renderRegulars();try{renderInsights()}catch(e){}}
-$('#regadd').onclick=()=>regFormOpen(true);
+function regDone(){const out=regOutside;regFormOpen(false);if(out)closeSheet();else renderRegulars();try{renderInsights();renderRegs()}catch(e){}}
+$('#regadd').onclick=()=>{closeSheet();setTimeout(()=>{location.hash='budgets';setTimeout(()=>{const r=$('#regsec');if(r)r.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})},360)},250)};
 $('#rgcancel').onclick=()=>{if(regOutside)closeSheet();regFormOpen(false)};
-document.querySelectorAll('input[name=rgk]').forEach(r=>r.addEventListener('change',()=>{$('#rgcatl').hidden=regKind()==='in'}));
+function rgKindUI(){const k=regKind();$('#rgcatl').hidden=k!=='out';$('#rgtol').hidden=k!=='move';$('#rgacctt').textContent=k==='move'?'From':'Account';$('#rgname').placeholder=k==='move'?'e.g. Bills account top-up':k==='in'?'e.g. Salary':'e.g. Netflix'}
+document.querySelectorAll('input[name=rgk]').forEach(r=>r.addEventListener('change',rgKindUI));
 $('#rgsave').onclick=()=>{
   const name=$('#rgname').value.trim().slice(0,60),pence=toP($('#rgamt').value),kind=regKind(),freq=FQ[$('#rgfreq').value]?$('#rgfreq').value:'monthly',date=$('#rgdate').value;
   if(!name){toast('Give it a name');return}
@@ -2826,7 +2917,8 @@ $('#rgsave').onclick=()=>{
   if(ex&&date===$('#rgdate').dataset.orig&&freq===$('#rgfreq').dataset.orig){
     const n=new Date(),{o1,o2}=billOcc(ex,new Date(n.getFullYear(),n.getMonth(),n.getDate()));start=ex.start||ymd(o1||o2)}
   const bl={...(ex||{}),id:ex?ex.id:'r'+Date.now().toString(36),name,pence,kind,freq,start,day:Number(start.slice(8,10)),account:$('#rgacct').value||ACCTS[0]};
-  if(kind==='in')delete bl.cat;else bl.cat=$('#rgcat').value||'';
+  if(kind==='move'){bl.from=bl.account;bl.to=$('#rgto').value;delete bl.cat;if(bl.from===bl.to){toast('Pick two different accounts');return}}
+  else{delete bl.from;delete bl.to;if(kind==='in')delete bl.cat;else bl.cat=$('#rgcat').value||''}
   plans.bills=ex?plans.bills.map(x=>x.id===ex.id?bl:x):(plans.bills||[]).concat([bl]);
   savePlans();regDone();toast(ex?`Saved ${name}`:`Added ${name}`);
 };
@@ -2841,7 +2933,7 @@ $('#reglist').addEventListener('click',async e=>{
   if(ed&&!e.target.closest('[data-reg]')){if(readOnly)return;const u=regItems[+ed.dataset.regedit];if(u)regFormOpen(true,u.manual?u:{...u,id:null},false);return}
   const b=e.target.closest('[data-reg]');if(!b)return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
   b.disabled=true;
-  const t={date:todayStr(),desc:u.name,party:u.name,pence:u.pence,kind:u.kind,cat:u.kind==='in'?'income':(u.cat||''),account:u.account||ACCTS[0],by:me,at:Date.now()};
+  const t=regTx(u);
   try{
     await addTx(t);
     let bl=null,prev;if(u.manual&&u.id){bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){prev=bl.lastDue;bl.lastDue=ymd(u.due);savePlans()}}
@@ -2983,7 +3075,7 @@ function listen(){
   store.doc('meta/budget').onSnapshot(s=>{
     const d=s.exists&&thaw(s.data());
     if(d){
-      if(Array.isArray(d.cats))cats=d.cats.map(c=>({id:String(c.id),name:String(c.name),account:String(c.account||ACCTS[0]),limit:Number(c.limit)||0,roll:!!c.roll}));
+      if(Array.isArray(d.cats))cats=d.cats.map(c=>({id:String(c.id),name:String(c.name),account:String(c.account||ACCTS[0]),limit:Number(c.limit)||0,roll:!!c.roll,...(c.open!=null?{open:Number(c.open)||0,openAt:Number(c.openAt)||0,openDate:String(c.openDate||'')}:{})}));
       if(/^\d{4}-\d{2}$/.test(String(d.start)))start=d.start;
     }
     budSeen=true;render();syncKind();hhCheck();
