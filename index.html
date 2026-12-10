@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=56</script>
+<script>window.FISK_VERSION=57</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -922,7 +922,28 @@ function saveCats(){
   const body={start,cats:cats.map(c=>({id:c.id,name:c.name,account:c.account,limit:c.limit||0,roll:!!c.roll,...(c.open!=null?{open:c.open,openAt:c.openAt||0,openDate:c.openDate||''}:{})}))};
   catChain=catChain.then(()=>store.doc('meta/budget').set(body)).catch(fail);
 }
+const GENERIC=new Set(['joint','saving','savings','spending','account','personal','current','main','bills','bill','the','our','and','pot','pots','easy','access','isa','bank','card','credit']);
+const words=x=>String(x||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean);
+/* which of our own accounts a payer name points at, if any */
+function ownAccountFor(name,not){
+  const n=String(name||'').trim().toLowerCase();if(!n)return null;
+  const w=new Set(words(n));
+  const cands=ACCTS.filter(a=>a!==not);
+  let hit=cands.find(a=>a.toLowerCase()===n||String(SHORT[a]||'').toLowerCase()===n);if(hit)return hit;
+  hit=cands.filter(a=>words(a).some(x=>!GENERIC.has(x)&&x.length>2&&w.has(x)));if(hit.length===1)return hit[0];
+  const people=(hh&&hh.members||[]).map(m=>String(m.name||names[m.id]||'').split(' ')[0].toLowerCase()).filter(x=>x.length>2);
+  const pm=people.find(x=>w.has(x));if(pm){const a=cands.filter(c=>words(c).includes(pm));if(a.length===1)return a[0]}
+  return null;
+}
+/* turn "came in from Janita" into "moved from Janita's account" */
+function normIn(t){
+  if(!t||t.kind!=='in')return t;
+  const from=ownAccountFor(t.party||'',t.account)||(!t.party?ownAccountFor(t.desc||'',t.account):null);
+  if(!from)return t;
+  const {cat,account,party,...rest}=t;return {...rest,kind:'transfer',from,to:account||ACCTS[0]};
+}
 async function addTx(t){
+  t=normIn(t);
   if(store){await store.collection('tx').doc().set(t)}
   else{txs.push({...t,id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});lsSave();render()}
   if(t&&t.kind==='in'&&!t.pot)setTimeout(()=>{try{maybePayday(t)}catch(e){console.warn(e)}},900);
@@ -3009,6 +3030,7 @@ $('#edform').addEventListener('submit',async e=>{
   const {id,...body}=old;const nb={...body,desc:desc||party||'Entry',pence,date,kind:k};
   if(k==='transfer'){nb.from=$('#edacct').value;nb.to=$('#edto').value;if(nb.from===nb.to){toast('Pick two different accounts');return}delete nb.account;delete nb.cat;delete nb.party;delete nb.pot;delete nb.pots}
   else{nb.account=$('#edacct').value||ACCTS[0];delete nb.from;delete nb.to;delete nb.pot;delete nb.pots;nb.cat=k==='in'?'income':($('#edcat').value||'');if(party)nb.party=party;else delete nb.party}
+  {const n2=normIn(nb);if(n2!==nb){Object.keys(nb).forEach(x=>delete nb[x]);Object.assign(nb,n2);toast('Saved as a move between your accounts')}}
   if(old.pot&&k==='transfer'&&old.to===nb.to&&old.pots){const f=pence/(Number(old.pence)||pence),ks=Object.keys(old.pots);let used=0;nb.pot=true;nb.pots={};ks.forEach((c,i)=>{const v=i===ks.length-1?pence-used:Math.round((Number(old.pots[c])||0)*f);nb.pots[c]=v;used+=v})}
   closeEdit();
   try{
@@ -3038,13 +3060,26 @@ $('#pfx').onclick=()=>dlgClose('pf');$('#pfbg').onclick=()=>dlgClose('pf');
 let ddT=0,ddBusy=false;
 function ddSoon(){clearTimeout(ddT);ddT=setTimeout(()=>{runAutoLogs().catch(e=>console.warn('Fisk auto-log',e))},1500)}
 async function addTxId(id,t){
+  t=normIn(t);
   if(store){await store.doc('tx/'+id).set(t)}
   else{if(txs.some(x=>x.id===id))return;txs.push({...t,id});lsSave();render()}
   if(t.kind==='in')setTimeout(()=>{try{maybePayday(t)}catch(e){}},900);
 }
+let ownFixed=false;
+async function fixOwnMoney(){
+  if(ownFixed)return;ownFixed=true;
+  const bad=txs.filter(t=>t.kind==='in'&&normIn(t)!==t);let nb=0;
+  (plans.bills||[]).forEach(b=>{if(b.kind!=='in')return;const own=ownAccountFor(b.party||'',b.account)||(!b.party?ownAccountFor(b.name,b.account):null);if(!own)return;
+    b.kind='move';b.from=own;b.to=b.account;b.account=own;delete b.cat;delete b.party;nb++});
+  if(nb)savePlans();
+  for(const t of bad){const {id,...body}=normIn(t);try{if(store)await store.doc('tx/'+id).set(body);else{txs=txs.map(x=>x.id===id?{...body,id}:x)}}catch(e){console.warn(e)}}
+  if(!store&&bad.length){lsSave();render()}
+  const n=bad.length+nb;if(n)toast(`Changed ${n} payment${n>1?'s':''} from your own accounts into moves`);
+}
 async function runAutoLogs(){
   if(ddBusy||readOnly||!plansSeen||!(localMode||loaded)||!$('#setup').hidden)return;ddBusy=true;
   try{
+    await fixOwnMoney();
     const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),floor=new Date(t0);floor.setDate(floor.getDate()-35);
     const done=[];let changed=false;
     for(const b of (plans.bills||[]).filter(x=>x.dd)){
@@ -3141,10 +3176,12 @@ $('#rgsave').onclick=()=>{
   if(ex&&date===$('#rgdate').dataset.orig&&freq===$('#rgfreq').dataset.orig){
     const n=new Date(),{o1,o2}=billOcc(ex,new Date(n.getFullYear(),n.getMonth(),n.getDate()));start=ex.start||ymd(o1||o2)}
   const bl={...(ex||{}),id:ex?ex.id:'r'+Date.now().toString(36),name,pence,kind,freq,start,day:Number(start.slice(8,10)),account:$('#rgacct').value||ACCTS[0]};
+  const party=$('#rgparty').value.trim().slice(0,60);if(kind!=='move'&&party)bl.party=party;else delete bl.party;
   const dd=(document.querySelector('input[name=rgdd]:checked')||{}).value==='dd';
   if(dd){bl.dd=true;if(!(ex&&ex.dd))bl.ddFrom=date<todayStr()?todayStr():date}else{delete bl.dd;delete bl.ddFrom}
-  const party=$('#rgparty').value.trim().slice(0,60);if(kind!=='move'&&party)bl.party=party;else delete bl.party;
-  if(kind==='move'){bl.from=bl.account;bl.to=$('#rgto').value;delete bl.cat;if(bl.from===bl.to){toast('Pick two different accounts');return}}
+
+  let own=null;if(kind==='in'&&(own=ownAccountFor(party||'',bl.account))){bl.kind='move';bl.from=own;bl.to=bl.account;bl.account=own;delete bl.cat;delete bl.party;toast(`Saved as a move from ${SHORT[own]||own}, as it's your own money`)}
+  else if(kind==='move'){bl.from=bl.account;bl.to=$('#rgto').value;delete bl.cat;if(bl.from===bl.to){toast('Pick two different accounts');return}}
   else{delete bl.from;delete bl.to;if(kind==='in')delete bl.cat;else bl.cat=$('#rgcat').value||''}
   plans.bills=ex?plans.bills.map(x=>x.id===ex.id?bl:x):(plans.bills||[]).concat([bl]);
   savePlans();regDone();toast(ex?`Saved ${name}`:`Added ${name}`);ddSoon();
