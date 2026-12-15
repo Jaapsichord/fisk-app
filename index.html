@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=58</script>
+<script>window.FISK_VERSION=60</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -160,6 +160,18 @@ html,body{height:100%;overflow:hidden}
 #htx li,#ptx li{cursor:pointer}
 .axr{cursor:pointer}.axr.chk{cursor:default}
 .eact{display:flex;gap:18px;align-items:center}.eedit{border:0;background:none;color:var(--teal);font:inherit;font-weight:600;padding:8px 0;cursor:pointer}
+.bkbody{max-height:min(72vh,640px);overflow-y:auto;margin-top:10px;padding:2px}
+.bkbody ol{margin:0 0 12px;padding-left:20px;display:grid;gap:8px;font-size:15px;line-height:1.45}
+.bkbody .copyrow{display:flex;gap:8px;align-items:center;background:var(--field);border:1px solid var(--rule);border-radius:12px;padding:6px 6px 6px 12px;margin:4px 0}
+.bkbody .copyrow code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.bkbody .copyrow button,.bkbtn{border:0;border-radius:10px;background:var(--teal);color:#fff;font:inherit;font-weight:600;padding:8px 12px;cursor:pointer}
+.bkstep{font-size:13px;font-weight:600;color:var(--teal);letter-spacing:.04em;text-transform:uppercase;margin:0 0 6px}
+.bkbank{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;border:1px solid var(--rule);border-radius:14px;background:var(--field);font:inherit;font-weight:600;color:var(--ink);text-align:left;margin-top:6px;cursor:pointer}
+.bkbank img{width:34px;height:34px;object-fit:contain;border-radius:8px;background:#fff}
+.bkacc{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--rule)}.bkacc:first-child{border-top:0}
+.bkacc b{font-weight:600}.bkacc small{color:var(--mute);font-size:13px}
+.bkline{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
+.bkline:first-child{border-top:0}.bkline small{display:block;color:var(--mute);font-size:13px}.bkline .warnt{color:var(--claret)}
 .intot{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid var(--rule);padding-top:12px;margin-top:4px}
 .pfopt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:54px;padding:0 16px;margin-top:8px;border:1px solid var(--rule);border-radius:16px;background:var(--field);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
 .pfopt{text-align:left;padding:10px 16px}.pfopt[aria-pressed=true]{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,var(--field))}
@@ -705,6 +717,12 @@ ul{list-style:none;margin:0;padding:0}
   <h2>Google Sheet</h2>
   <div id="hhsheet"></div>
 </div></div>
+<div class="band" id="bankband"><div class="wrap card">
+  <div class="h" style="margin:0"><h2 style="margin:0">Banks</h2><span class="mutep" id="banksub" style="font-size:13px"></span></div>
+  <div id="banklist"></div>
+  <button class="addb" id="bankconnect" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg>Connect your bank</button>
+  <button class="ghost" id="banknow" type="button" hidden style="width:100%;margin-top:8px">Refresh now</button>
+</div></div>
 <div class="band"><div class="wrap card">
   <h2>Share Fisk</h2>
   <p class="mutep" style="margin:6px 0 12px;font-size:14px">Send this to anyone who wants their own Fisk.</p>
@@ -815,6 +833,11 @@ ul{list-style:none;margin:0;padding:0}
   </form>
 </div>
 <div class="sbg" id="bsbg" hidden></div>
+<div class="rsbg" id="bkbg" hidden></div>
+<div class="rsdlg" id="bkdlg" role="dialog" aria-modal="true" aria-labelledby="bktitle" hidden>
+  <div class="h" style="margin:0"><h2 id="bktitle" style="margin:0">Connect your bank</h2><button class="x" type="button" id="bkx" aria-label="Close">×</button></div>
+  <div id="bkbody" class="bkbody"></div>
+</div>
 <div class="rsbg" id="edbg" hidden></div>
 <div class="rsdlg" id="eddlg" role="dialog" aria-modal="true" aria-labelledby="edtitle" hidden>
   <div class="h" style="margin:0"><h2 id="edtitle" style="margin:0">Edit entry</h2><button class="x" type="button" id="edx" aria-label="Close">×</button></div>
@@ -1252,7 +1275,7 @@ function renderOverview(){
     const ini=(String(t.desc||'?').trim()[0]||'?').toUpperCase();
     const rows=[['Date',dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long'})],
       mv0?['Moved',`${SHORT[t.from]||t.from||'?'} → ${SHORT[t.to]||t.to||'?'}`]:[inn0?'Type':'Budget',inn0?'Money in':catName(t.cat)],
-      !mv0&&t.account?['Account',t.account]:null,t.party&&t.party!==t.desc?['Payee',t.party]:null,w0?['Logged by',w0]:null].filter(Boolean);
+      !mv0&&t.account?['Account',t.account]:null,t.party&&t.party!==t.desc?['Payee',t.party]:null,t.by==='bank'?['From','Your bank']:w0?['Logged by',w0]:null,t.bankRef&&t.by!=='bank'?['Bank','Matched ✓']:null].filter(Boolean);
     return head+`<li class="ent${open?' open':''}"><button class="eh" type="button" data-ent="${esc(t.id)}" aria-expanded="${open}"><span class="eic${inn0?' in':''}" aria-hidden="true">${mv0?'⇄':esc(ini)}</span><span class="et"><b>${esc(t.desc)}</b><small>${line}</small></span><span class="ea num${inn0?' in':''}">${mv0?'':inn0?'+':'−'}${fmt(t.pence)}</span></button>
       <div class="ed"><div><div class="edin"><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
       ${wrong0?`<p class="note">Paid from ${esc(t.account)}, but ${esc(c0.name)} comes out of ${esc(c0.account)}. The Accounts page shows the move to even it up.</p>`:''}
@@ -3004,6 +3027,221 @@ function openAcct(a){
 }
 $('#accts').addEventListener('click',e=>{if(e.target.closest('form,input,button'))return;const c=e.target.closest('.acard');if(c)openAcct(c.dataset.a)});
 $('#acx').onclick=()=>dlgClose('ac');
+/* ---------- live bank feed (via the household's own helper in their Google account) ---------- */
+let bankCfg=null,bankBusy=false,bankWizard={};
+const BANKLS='fisk.bank.local',HELPER='bank-helper.gs.txt';
+function loadBankLocal(){if(store)return;try{bankCfg=JSON.parse(localStorage.getItem(BANKLS)||'null')}catch(e){bankCfg=null}}
+function saveBank(){if(store)store.doc('meta/bank').set(bankCfg||{}).catch(fail);else try{localStorage.setItem(BANKLS,JSON.stringify(bankCfg))}catch(e){}renderBanks()}
+async function bankCall(action,data){
+  if(!bankCfg||!bankCfg.url)throw new Error('not_set_up');
+  const r=await fetch(bankCfg.url,{method:'POST',body:JSON.stringify({action,token:bankCfg.token,...(data||{})})});
+  const j=await r.json().catch(()=>({error:'bad_response'}));if(j.error)throw Object.assign(new Error(j.error),{detail:j.detail,code:j.code});return j;
+}
+const hashStr=x=>{let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return (h>>>0).toString(36)};
+const dayDiff=(a,b)=>Math.round((pymd(a)-pymd(b))/864e5);
+const niceName=x=>String(x||'').replace(/\s+/g,' ').trim().toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60);
+function bankGuess(name){
+  const k=nk(name),sk=k;if(!k)return '';
+  if(learned.stores[sk]&&cats.some(c=>c.id===learned.stores[sk]))return learned.stores[sk];
+  const cnt={};txs.forEach(t=>{if(t.cat&&t.cat!=='income'&&nk(t.party||t.desc)===sk)cnt[t.cat]=(cnt[t.cat]||0)+1});
+  const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(best&&cats.some(c=>c.id===best[0]))return best[0];
+  for(const [re,frag] of RULES){if(re.test(k)){const id=catByName(frag);if(id)return id}}
+  return '';
+}
+const firstOfMonth=()=>todayStr().slice(0,8)+'01';
+async function bankSync(force){
+  if(bankBusy||readOnly||!bankCfg||!bankCfg.token||!(localMode||loaded))return;
+  const acc=bankCfg.accts||{},uids=Object.keys(acc).filter(u=>acc[u].acct&&!acc[u].expired);if(!uids.length)return;
+  if(!force&&Date.now()-(bankCfg.synced||0)<15*60e3)return;
+  bankBusy=true;const nb=$('#banknow');if(nb){nb.disabled=true;nb.textContent='Checking your bank…'}
+  try{
+    const since={};uids.forEach(u=>{const l=acc[u].last;let d=l?pymd(l):null;if(d){d.setDate(d.getDate()-5);since[u]=ymd(d)}else since[u]=firstOfMonth()});
+    const r=await bankCall('sync',{since});
+    const n=await importBank(r);
+    Object.entries(r.errors||{}).forEach(([u,e])=>{if(acc[u]&&(e.code===401||e.code===403||/expired|invalid.*session|consent/i.test(e.message||'')))acc[u].expired=true});
+    bankCfg.synced=Date.now();saveBank();
+    const exp=uids.filter(u=>acc[u].expired);
+    if(exp.length)toast(`${acc[exp[0]].bank||'Your bank'} needs reconnecting in Settings`);
+    else if(n)toast(`${n} new from your bank`);
+    else if(force)toast('Bank is up to date');
+  }catch(e){console.warn('Fisk bank',e);if(force)toast("Couldn't reach your bank helper. Try again.")}
+  finally{bankBusy=false;if(nb){nb.disabled=false;nb.textContent='Refresh now'}}
+}
+async function importBank(r){
+  const now=Date.now(),acc=bankCfg.accts||{},created=[],updates=new Map(),newSnaps={};
+  const legFree=(t,side)=>side==='from'?!t.bankRef:!t.bankRef2;
+  for(const a of (r.accounts||[])){
+    const m=acc[a.uid];if(!m||!m.acct)continue;const A=m.acct;
+    if(a.balance&&isFinite(a.balance.pence))newSnaps[A]=(newSnaps[A]||0)+a.balance.pence;
+    let last=m.last||'';
+    for(const b of (a.tx||[])){
+      if(!b.date||!(b.pence>0))continue;if(b.date>last)last=b.date;
+      const ref=a.uid.slice(0,10)+':'+b.ref,id='bk'+hashStr(ref);
+      if(txs.some(t=>t.id===id||t.bankRef===ref||t.bankRef2===ref)||created.some(c=>c.bankRef===ref||c.bankRef2===ref))continue;
+      // already logged by hand (or by a regular payment)? link it instead of adding it again
+      const near=t=>Number(t.pence)===b.pence&&Math.abs(dayDiff(t.date,b.date))<=4&&!updates.has(t.id+'|x');
+      let hit=null,side='from';
+      if(b.dir==='out')hit=txs.find(t=>near(t)&&((isOut(t)&&t.account===A&&!t.bankRef)||(t.kind==='transfer'&&t.from===A&&legFree(t,'from'))));
+      else{hit=txs.find(t=>near(t)&&((t.kind==='in'&&t.account===A&&!t.bankRef)||(t.kind==='transfer'&&t.to===A&&legFree(t,'to'))));side=hit&&hit.kind==='transfer'?'to':'from'}
+      if(hit){const u={...(updates.get(hit.id)||hit)};if(side==='to')u.bankRef2=ref;else u.bankRef=ref;updates.set(hit.id,u);updates.set(hit.id+'|x',1);continue}
+      const name=niceName(b.name||b.info)||'Bank entry';
+      created.push({id,date:b.date,desc:name,...(b.name?{party:niceName(b.name)}:{}),pence:b.pence,kind:b.dir,account:A,cat:b.dir==='in'?'income':bankGuess(name),by:'bank',at:now-60000,bankRef:ref});
+    }
+    m.last=last||m.last||todayStr();
+  }
+  // the two halves of a move between our own connected accounts become one move
+  const outs=created.filter(t=>t.kind==='out'),ins=created.filter(t=>t.kind==='in'),gone=new Set();
+  const singles=txs.filter(t=>t.by==='bank'&&(t.kind==='in'||t.kind==='out')&&t.bankRef&&!updates.has(t.id+'|x'));
+  outs.forEach(o=>{
+    const i=ins.find(x=>!gone.has(x.id)&&x.account!==o.account&&x.pence===o.pence&&Math.abs(dayDiff(x.date,o.date))<=3);
+    if(i){gone.add(i.id);Object.assign(o,{kind:'transfer',from:o.account,to:i.account,bankRef2:i.bankRef,desc:'Moved to '+(SHORT[i.account]||i.account)});delete o.account;delete o.cat;delete o.party;return}
+    const ex=singles.find(x=>x.kind==='in'&&x.account!==o.account&&Number(x.pence)===o.pence&&Math.abs(dayDiff(x.date,o.date))<=3);
+    if(ex){gone.add(o.id);const {cat,account,party,...rest}=ex;updates.set(ex.id,{...rest,kind:'transfer',from:o.account,to:account,bankRef2:ex.bankRef,bankRef:o.bankRef,desc:'Moved to '+(SHORT[account]||account)});updates.set(ex.id+'|x',1)}
+  });
+  ins.filter(i=>!gone.has(i.id)).forEach(i=>{
+    const ex=singles.find(x=>x.kind==='out'&&x.account!==i.account&&Number(x.pence)===i.pence&&Math.abs(dayDiff(x.date,i.date))<=3&&!updates.has(x.id+'|x'));
+    if(ex){gone.add(i.id);const {cat,account,party,...rest}=ex;updates.set(ex.id,{...rest,kind:'transfer',from:account,to:i.account,bankRef2:i.bankRef,desc:'Moved to '+(SHORT[i.account]||i.account)});updates.set(ex.id+'|x',1)}
+  });
+  for(const [id,u] of updates){if(id.endsWith('|x'))continue;const {id:_i,...body}=u;try{if(store)await store.doc('tx/'+id).set(body);else txs=txs.map(x=>x.id===id?{...body,id}:x)}catch(e){console.warn(e)}}
+  const fresh=created.filter(t=>!gone.has(t.id));
+  for(const t of fresh){const {id,...body}=t;try{await addTxId(id,body)}catch(e){console.warn(e)}}
+  // real balances straight from the bank
+  if(Object.keys(newSnaps).length){Object.entries(newSnaps).forEach(([A,p])=>{snaps[A]={pence:p,date:todayStr(),at:now}});saveBal()}
+  if(!store){lsSave();render()}
+  return fresh.length;
+}
+function bankAgo(ms){if(!ms)return 'not yet';const m=Math.round((Date.now()-ms)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
+function renderBanks(){
+  const band=$('#bankband');if(!band)return;band.hidden=!WEB_GOOGLE&&!/localhost|127\.0\.0\.1/.test(location.hostname);
+  const acc=(bankCfg&&bankCfg.accts)||{},ids=Object.keys(acc),ro=readOnly;
+  $('#banksub').textContent=ids.length?'Updated '+bankAgo(bankCfg.synced):'';
+  $('#banknow').hidden=!ids.length||ro;$('#bankconnect').hidden=ro;
+  $('#bankconnect').lastChild.textContent=ids.length?'Connect another bank':'Connect your bank';
+  if(!ids.length){$('#banklist').innerHTML='<p class="mutep" style="margin:6px 0 0">See your bank transactions and balances in Fisk automatically. It checks for new ones each time you open the app.</p>';return}
+  $('#banklist').innerHTML=ids.map(u=>{const a=acc[u],days=a.until?Math.round((new Date(a.until)-Date.now())/864e5):999;
+    const note=a.expired||days<0?'<span class="warnt">Needs reconnecting</span>':days<=14?`<span class="warnt">Reconnect within ${days} day${days===1?'':'s'}</span>`:(a.acct?'→ '+esc(SHORT[a.acct]||a.acct):'Not used');
+    return `<div class="bkline"><span><b>${esc(a.name)}${a.mask?' ••'+esc(a.mask):''}</b><small>${esc(a.bank||'')} · ${note}</small></span><button class="link" type="button" data-bkacc="${esc(u)}">Change</button></div>`}).join('');
+}
+function bkOpen(title,html){$('#bktitle').textContent=title;$('#bkbody').innerHTML=html;if($('#bkdlg').hidden)dlgOpen('bk');$('#bkbody').scrollTop=0}
+function bkClose(){dlgClose('bk')}
+$('#bkx').onclick=bkClose;$('#bkbg').onclick=bkClose;
+const copyRow=(v,label)=>`<div class="copyrow"><code>${esc(v)}</code><button type="button" data-copy="${esc(v)}">${label||'Copy'}</button></div>`;
+async function copyText(v){try{await navigator.clipboard.writeText(v);return true}catch(e){try{const t=document.createElement('textarea');t.value=v;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok}catch(x){return false}}}
+function bkSetup1(){
+  bkOpen('Connect your bank',`<p class="bkstep">Once per household · about 10 minutes</p>
+  <p style="margin:0 0 12px">Banks only share data with approved services. You'll set up a free one (Enable Banking) and a small helper in your Google account that keeps your bank key private. After that, connecting is just a tap.</p>
+  <p class="bkstep">Step 1 of 3 · Enable Banking</p>
+  <ol><li>Open Enable Banking and sign up (it's free for your own accounts).</li>
+  <li>Add an application: choose <b>Production</b>, name it <b>Fisk</b>, and paste this as the redirect URL, privacy URL and terms URL:${copyRow(APP_URL)}</li>
+  <li>Choose <b>generate the key in the browser</b>. A key file ending in <b>.pem</b> downloads. Keep it, you'll need it in step 3.</li>
+  <li>Tap <b>Activate by linking accounts</b> and log in to each bank you want in Fisk.</li></ol>
+  <a class="bkbtn" href="https://enablebanking.com/cp/applications" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Open Enable Banking ↗</a>
+  <div class="rsbtns" style="margin-top:16px"><button class="go" type="button" id="bk1n" style="margin:0">Done, next</button></div>`);
+  $('#bk1n').onclick=bkSetup2;
+}
+function bkSetup2(){
+  bkOpen('Connect your bank',`<p class="bkstep">Step 2 of 3 · Your Fisk helper</p>
+  <ol><li>Copy the helper code: <button class="bkbtn" type="button" id="bkcopyh">Copy helper code</button></li>
+  <li>Open Google Apps Script (signed in to your own Google account), delete what's there, paste, and tap Save.<br><a class="bkbtn" href="https://script.new" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;margin-top:6px">Open Apps Script ↗</a></li>
+  <li>Tap <b>Deploy → New deployment</b>, pick type <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then Deploy.</li>
+  <li>Allow access when asked. Google says the app isn't verified because it's your own code: tap <b>Advanced → Go to project</b>.</li>
+  <li>Copy the <b>Web app URL</b> and paste it here:</li></ol>
+  <label class="fl">Web app URL<input id="bkurl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(bankWizard.url||'')}"></label>
+  <div class="rsbtns" style="margin-top:14px"><button class="ghost" type="button" id="bk2b">Back</button><button class="go" type="button" id="bk2n" style="margin:0">Next</button></div>`);
+  $('#bkcopyh').onclick=async()=>{try{const t=await (await fetch(HELPER,{cache:'no-store'})).text();toast(await copyText(t)?'Helper code copied':"Couldn't copy. Try again.")}catch(e){toast("Couldn't load the helper code. Check your connection.")}};
+  $('#bk2b').onclick=bkSetup1;
+  $('#bk2n').onclick=async()=>{
+    const u=$('#bkurl').value.trim();bankWizard.url=u;
+    if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){toast('Paste the Web app URL from Apps Script');return}
+    $('#bk2n').disabled=true;$('#bk2n').textContent='Checking…';
+    try{const j=await (await fetch(u)).json();if(j.fisk!=='bank-helper')throw 0;bkSetup3()}
+    catch(e){toast("Couldn't reach the helper. Check it's deployed with access: Anyone.");$('#bk2n').disabled=false;$('#bk2n').textContent='Next'}
+  };
+}
+function bkSetup3(){
+  bkOpen('Connect your bank',`<p class="bkstep">Step 3 of 3 · Your key</p>
+  <p style="margin:0 0 12px">Choose the .pem key file from step 1. Fisk sends it straight to your helper, where it stays private. It isn't kept on this phone.</p>
+  <label class="fl">Key file<input id="bkpem" type="file" accept=".pem,application/x-pem-file,text/plain"></label>
+  <label class="fl">Application ID<input id="bkappid" placeholder="Fills in from the file name" autocomplete="off"></label>
+  <div class="rsbtns" style="margin-top:14px"><button class="ghost" type="button" id="bk3b">Back</button><button class="go" type="button" id="bk3n" style="margin:0">Finish setup</button></div>`);
+  let pem='';
+  $('#bkpem').onchange=async e=>{const f=e.target.files[0];if(!f)return;pem=await f.text();const m=f.name.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);if(m)$('#bkappid').value=m[0]};
+  $('#bk3b').onclick=bkSetup2;
+  $('#bk3n').onclick=async()=>{
+    const id=$('#bkappid').value.trim();if(!pem||!/PRIVATE KEY/.test(pem)){toast('Pick the .pem key file');return}if(!id){toast('Enter the application ID');return}
+    $('#bk3n').disabled=true;$('#bk3n').textContent='Checking…';
+    try{
+      const r=await fetch(bankWizard.url,{method:'POST',body:JSON.stringify({action:'setup',app_id:id,key:pem,token:bankCfg&&bankCfg.url===bankWizard.url?bankCfg.token:undefined})});
+      const j=await r.json();if(j.error)throw Object.assign(new Error(j.error),{detail:j.detail});
+      bankCfg={...(bankCfg||{}),url:bankWizard.url,token:j.token,accts:(bankCfg&&bankCfg.accts)||{}};pem='';saveBank();toast('Bank helper ready');bkPick();
+    }catch(e){toast(e.message==='key_rejected'?'Enable Banking didn’t accept that key. Check the ID and file.':e.message==='already_set_up'?'That helper is already set up for another household.':"Couldn't finish setup. Try again.");$('#bk3n').disabled=false;$('#bk3n').textContent='Finish setup'}
+  };
+}
+let bankList=[];
+async function bkPick(){
+  bkOpen('Choose your bank','<p class="mutep">Loading banks…</p>');
+  try{if(!bankList.length)bankList=(await bankCall('banks')).banks||[]}catch(e){$('#bkbody').innerHTML='<p class="mutep">Couldn’t load the list of banks. Check your connection and try again.</p>';return}
+  const draw=q=>{const k=q.trim().toLowerCase();const xs=bankList.filter(b=>!k||b.name.toLowerCase().includes(k)).slice(0,60);
+    $('#bkbanks').innerHTML=xs.map(b=>`<button type="button" class="bkbank" data-bank="${esc(b.name)}">${b.logo?`<img src="${esc(b.logo)}" alt="" loading="lazy">`:''}<span>${esc(b.name)}</span></button>`).join('')||'<p class="mutep">No banks match.</p>'};
+  $('#bkbody').innerHTML=`<label class="fl">Search<input id="bkq" type="search" placeholder="e.g. Lloyds" autocomplete="off"></label><div id="bkbanks"></div>`;
+  draw('');$('#bkq').oninput=e=>draw(e.target.value);
+  $('#bkbanks').onclick=async e=>{
+    const b=e.target.closest('[data-bank]');if(!b)return;const bank=bankList.find(x=>x.name===b.dataset.bank);
+    b.disabled=true;b.lastChild.textContent='Opening '+bank.name+'…';
+    const state='fisk'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('fisk.bankstate',state)}catch(x){}
+    try{const r=await bankCall('start',{bank,state,redirect:APP_URL});location.href=r.url}
+    catch(x){toast("Couldn't start the connection. Try again.");b.disabled=false;b.lastChild.textContent=bank.name}
+  };
+}
+function bkMap(uids,title){
+  const acc=bankCfg.accts;
+  const taken=new Set(Object.values(acc).map(x=>x.acct).filter(Boolean));
+  const guess=a=>{if(a.acct)return a.acct;const nm=String(a.name||'').trim().toLowerCase(),w=new Set(words(a.name));
+    let hit=ACCTS.filter(x=>x.toLowerCase()===nm||String(SHORT[x]||'').toLowerCase()===nm);if(hit.length===1)return hit[0];
+    hit=ACCTS.filter(x=>words(x).some(y=>!GENERIC.has(y)&&y.length>2&&w.has(y)));if(hit.length===1)return hit[0];
+    hit=ACCTS.filter(x=>!taken.has(x)&&words(x).some(y=>['joint','saving','savings','isa'].includes(y)&&(w.has(y)||w.has(y.replace(/s$/,''))||w.has(y+'s'))));return hit.length===1?hit[0]:''};
+  bkOpen(title||'Which account is which?',`<p style="margin:0 0 8px">Pick the Fisk account each bank account feeds. Choose “Don’t use” for any you don’t want in Fisk.</p>`+
+    uids.map(u=>{const a=acc[u],g=guess(a);return `<div class="bkacc"><b>${esc(a.name)}${a.mask?' ••'+esc(a.mask):''}</b><small>${esc(a.bank||'')}</small>
+      <select data-map="${esc(u)}"><option value="">Don’t use</option>${ACCTS.map(x=>`<option${x===g?' selected':''}>${esc(x)}</option>`).join('')}</select></div>`}).join('')+
+    `<div class="rsbtns" style="margin-top:14px">${uids.length===1&&acc[uids[0]].acct?`<button class="ghost" type="button" id="bkforget" style="color:var(--claret)">Remove bank</button>`:''}<button class="go" type="button" id="bkmapok" style="margin:0">Save</button></div>`);
+  $('#bkmapok').onclick=()=>{
+    const used={};let dup='';document.querySelectorAll('#bkbody [data-map]').forEach(sel=>{const v=sel.value;acc[sel.dataset.map].acct=v;if(v){if(used[v])dup=v;used[v]=1}});
+    if(dup&&!confirmDup(dup))return;
+    saveBank();bkClose();bankSync(true);
+  };
+  const fg=$('#bkforget');if(fg)fg.onclick=async()=>{const a=acc[uids[0]];const same=Object.keys(acc).filter(u=>acc[u].session===a.session);
+    try{await bankCall('forget',{id:a.session})}catch(e){}
+    same.forEach(u=>delete acc[u]);saveBank();bkClose();toast('Removed '+(a.bank||'bank'))};
+}
+function confirmDup(v){toast('Two bank accounts point at '+(SHORT[v]||v)+'. Their balances will be added together.');return true}
+async function bankReturn(){
+  const q=new URLSearchParams(location.search),code=q.get('code'),st=q.get('state'),err=q.get('error');
+  if(!st||!/^fisk/.test(st))return;
+  let want='';try{want=localStorage.getItem('fisk.bankstate')||''}catch(e){}
+  history.replaceState(null,'',location.pathname+location.hash);
+  if(st!==want)return;try{localStorage.removeItem('fisk.bankstate')}catch(e){}
+  if(err||!code){toast('Bank connection cancelled');return}
+  let tries=0;const go=async()=>{
+    if(!bankCfg||!bankCfg.token){if(++tries<40)setTimeout(go,800);return}
+    bkOpen('Connecting…','<p class="mutep">Fetching your accounts…</p>');
+    try{
+      const r=await bankCall('finish',{code}),sess=r.session;bankCfg.accts=bankCfg.accts||{};
+      (sess.accounts||[]).forEach(a=>{const old=bankCfg.accts[a.uid]||{};bankCfg.accts[a.uid]={...old,name:a.name,mask:a.mask,bank:sess.bank,session:sess.id,until:sess.valid_until,expired:false}});
+      saveBank();
+      if(!(sess.accounts||[]).length){bkOpen('Nothing to show','<p>No accounts came back. In Enable Banking’s free mode, accounts must first be linked in its control panel (step 1, last point).</p>');return}
+      bkMap(sess.accounts.map(a=>a.uid),'Connected '+(sess.bank||'your bank'));
+    }catch(e){bkOpen('That didn’t work','<p>Your bank connection couldn’t be finished. Try connecting again.</p>')}
+  };
+  go();
+}
+$('#bankconnect').onclick=()=>{if(bankCfg&&bankCfg.token)bkPick();else bkSetup1()};
+$('#banknow').onclick=()=>bankSync(true);
+$('#banklist').addEventListener('click',e=>{const b=e.target.closest('[data-bkacc]');if(!b)return;const a=bankCfg.accts[b.dataset.bkacc];
+  if(a.expired||(a.until&&new Date(a.until)<Date.now())){bkPick();return}bkMap([b.dataset.bkacc],a.name)});
+document.addEventListener('click',async e=>{const b=e.target.closest('#bkbody [data-copy]');if(!b)return;toast(await copyText(b.dataset.copy)?'Copied':"Couldn't copy")});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>bankSync(false),2500)});
+loadBankLocal();renderBanks();bankReturn();
+
 /* ---------- edit any entry ---------- */
 let edId=null;
 const edKind=()=>(document.querySelector('input[name=edk]:checked')||{}).value||'out';
@@ -3078,6 +3316,7 @@ async function fixOwnMoney(){
 }
 async function runAutoLogs(){
   if(ddBusy||readOnly||!plansSeen||!(localMode||loaded)||!$('#setup').hidden)return;ddBusy=true;
+  setTimeout(()=>{try{bankSync(false)}catch(e){}},400);
   try{
     await fixOwnMoney();
     const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),floor=new Date(t0);floor.setDate(floor.getDate()-35);
@@ -3357,6 +3596,7 @@ function listen(){
     const d=s.exists&&thaw(s.data());
     if(d)learned={items:d.items&&typeof d.items==='object'?d.items:{},stores:d.stores&&typeof d.stores==='object'?d.stores:{}};
   },()=>{});
+  store.doc('meta/bank').onSnapshot(s=>{const d=s.exists?s.data():null;bankCfg=d&&d.url?d:null;try{renderBanks()}catch(e){}setTimeout(()=>bankSync(false),1200)});
   store.doc('meta/plans').onSnapshot(s=>{
     const d=s.exists&&thaw(s.data());
     if(d)plans={goal:d.goal&&typeof d.goal==='object'?d.goal:null,bills:Array.isArray(d.bills)?d.bills:[],potFrom:d.potFrom&&typeof d.potFrom==='object'?d.potFrom:{},potSO:d.potSO&&typeof d.potSO==='object'?d.potSO:{}};

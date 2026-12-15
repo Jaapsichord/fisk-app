@@ -1,0 +1,194 @@
+/**
+ * Fisk bank helper (version 1)
+ *
+ * This small script lives in YOUR Google account. It keeps your Enable Banking
+ * key private (in this project's settings, never in the sheet, on GitHub or on
+ * your phone) and fetches your bank transactions and balances for Fisk.
+ *
+ * Setup: paste this whole file into a new Apps Script project, Save, then
+ * Deploy > New deployment > Web app, Execute as: Me, Who has access: Anyone.
+ * Fisk walks you through it.
+ */
+var API = 'https://api.enablebanking.com';
+var P = PropertiesService.getScriptProperties();
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return out_({ fisk: 'bank-helper', version: 1, ready: !!P.getProperty('TOKEN') });
+}
+
+function doPost(e) {
+  var q;
+  try { q = JSON.parse(e.postData.contents); } catch (x) { return out_({ error: 'bad_request' }); }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    if (q.action === 'setup') return out_(setup_(q));
+    var tok = P.getProperty('TOKEN');
+    if (!tok || q.token !== tok) return out_({ error: 'not_allowed' });
+    if (q.action === 'banks') return out_(banks_());
+    if (q.action === 'start') return out_(start_(q));
+    if (q.action === 'finish') return out_(finish_(q));
+    if (q.action === 'sync') return out_(sync_(q));
+    if (q.action === 'forget') return out_(forget_(q));
+    if (q.action === 'status') return out_({ ok: true, sessions: sessions_().map(pub_) });
+    return out_({ error: 'unknown_action' });
+  } catch (x) {
+    return out_({ error: String((x && x.message) || x), code: x && x.code });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- setup: store the app ID and key, hand Fisk a private token ---------- */
+function setup_(q) {
+  var tok = P.getProperty('TOKEN');
+  if (tok && q.token !== tok) return { error: 'already_set_up' };
+  var id = String(q.app_id || '').trim(), key = String(q.key || '').trim();
+  if (!id || !/BEGIN (RSA )?PRIVATE KEY/.test(key)) return { error: 'missing_key' };
+  var oldId = P.getProperty('APP_ID'), oldKey = P.getProperty('KEY');
+  P.setProperty('APP_ID', id);
+  P.setProperty('KEY', key);
+  try { api_('get', '/aspsps?country=GB'); }
+  catch (x) {
+    if (oldId) { P.setProperty('APP_ID', oldId); P.setProperty('KEY', oldKey); } else { P.deleteProperty('APP_ID'); P.deleteProperty('KEY'); }
+    return { error: 'key_rejected', detail: String(x.message || x) };
+  }
+  if (!tok) { tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); P.setProperty('TOKEN', tok); }
+  return { ok: true, token: tok };
+}
+
+/* ---------- Enable Banking API ---------- */
+function b64u_(x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); }
+function jwt_() {
+  var now = Math.floor(Date.now() / 1000);
+  var h = b64u_(JSON.stringify({ typ: 'JWT', alg: 'RS256', kid: P.getProperty('APP_ID') }));
+  var c = b64u_(JSON.stringify({ iss: 'enablebanking.com', aud: 'api.enablebanking.com', iat: now, exp: now + 3600 }));
+  var sig = Utilities.computeRsaSha256Signature(h + '.' + c, P.getProperty('KEY'));
+  return h + '.' + c + '.' + b64u_(sig);
+}
+function api_(method, path, body) {
+  var opt = { method: method, headers: { Authorization: 'Bearer ' + jwt_() }, muteHttpExceptions: true };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  var r = UrlFetchApp.fetch(API + path, opt), code = r.getResponseCode(), txt = r.getContentText(), j = {};
+  try { j = txt ? JSON.parse(txt) : {}; } catch (x) {}
+  if (code >= 300) {
+    var err = new Error(j.message || j.error || j.detail || ('HTTP ' + code));
+    err.code = code;
+    throw err;
+  }
+  return j;
+}
+
+function banks_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('banks');
+  if (hit) return JSON.parse(hit);
+  var r = api_('get', '/aspsps?country=GB&psu_type=personal');
+  var list = (r.aspsps || []).map(function (a) {
+    return { name: a.name, country: a.country, logo: a.logo || '', beta: !!a.beta, max: a.maximum_consent_validity || 0 };
+  });
+  var res = { ok: true, banks: list };
+  try { cache.put('banks', JSON.stringify(res), 21600); } catch (x) {}
+  return res;
+}
+
+function start_(q) {
+  var b = q.bank || {}, max = Number(b.max) || 90 * 86400;
+  var secs = Math.min(max, 180 * 86400) - 3600;
+  var until = new Date(Date.now() + secs * 1000).toISOString();
+  var r = api_('post', '/auth', {
+    access: { valid_until: until },
+    aspsp: { name: b.name, country: b.country || 'GB' },
+    state: String(q.state || Utilities.getUuid()),
+    redirect_url: q.redirect,
+    psu_type: 'personal'
+  });
+  return { ok: true, url: r.url };
+}
+
+function sessions_() { try { return JSON.parse(P.getProperty('SESSIONS') || '[]'); } catch (x) { return []; } }
+function saveSessions_(s) { P.setProperty('SESSIONS', JSON.stringify(s)); }
+function mask_(a) {
+  var id = a.account_id || {}, s = id.iban || (id.other && id.other.identification) || '';
+  return s ? String(s).slice(-4) : '';
+}
+function pub_(s) {
+  return { id: s.id, bank: s.bank, valid_until: s.valid_until, accounts: s.accounts };
+}
+
+function finish_(q) {
+  var r = api_('post', '/sessions', { code: q.code });
+  var s = {
+    id: r.session_id,
+    bank: (r.aspsp && r.aspsp.name) || '',
+    valid_until: (r.access && r.access.valid_until) || '',
+    accounts: (r.accounts || []).map(function (a) {
+      return { uid: a.uid, name: a.name || a.product || a.details || 'Account', mask: mask_(a), currency: a.currency || 'GBP' };
+    })
+  };
+  var all = sessions_().filter(function (x) { return x.id !== s.id; });
+  all.push(s);
+  saveSessions_(all);
+  return { ok: true, session: pub_(s) };
+}
+
+function forget_(q) {
+  var all = sessions_(), keep = [];
+  all.forEach(function (s) {
+    if (s.id === q.id) { try { api_('delete', '/sessions/' + s.id); } catch (x) {} }
+    else keep.push(s);
+  });
+  saveSessions_(keep);
+  return { ok: true };
+}
+
+/* ---------- sync: balances and booked transactions since a date ---------- */
+var BAL_ORDER = ['CLBD', 'ITBD', 'XPCD', 'ITAV', 'CLAV', 'OPBD', 'OTHR'];
+function pence_(x) { return Math.round(Math.abs(Number(x)) * 100); }
+function sync_(q) {
+  var since = q.since || {}, outAcc = [], errors = {};
+  sessions_().forEach(function (s) {
+    s.accounts.forEach(function (a) {
+      if (!(a.uid in since)) return;
+      try {
+        var res = { uid: a.uid, tx: [] };
+        var b = api_('get', '/accounts/' + a.uid + '/balances').balances || [];
+        b.sort(function (x, y) { return idx_(x.balance_type) - idx_(y.balance_type); });
+        if (b.length) {
+          var amt = Number(b[0].balance_amount.amount);
+          res.balance = { pence: Math.round(amt * 100), type: b[0].balance_type };
+        }
+        var key = '', seen = {}, pages = 0;
+        do {
+          var path = '/accounts/' + a.uid + '/transactions?date_from=' + encodeURIComponent(since[a.uid]) + (key ? '&continuation_key=' + encodeURIComponent(key) : '');
+          var r = api_('get', path);
+          (r.transactions || []).forEach(function (t) {
+            if (t.status && t.status !== 'BOOK') return;
+            var dir = t.credit_debit_indicator === 'CRDT' ? 'in' : 'out';
+            var amtP = pence_(t.transaction_amount && t.transaction_amount.amount);
+            var other = dir === 'out' ? t.creditor : t.debtor;
+            var info = (t.remittance_information || []).join(' ').replace(/\s+/g, ' ').trim();
+            var date = t.booking_date || t.value_date || t.transaction_date || '';
+            var ref = t.entry_reference || t.transaction_id || '';
+            if (!ref) {
+              var base = [date, dir, amtP, info, other && other.name].join('|');
+              seen[base] = (seen[base] || 0) + 1;
+              ref = 'h' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, base + '#' + seen[base])).slice(0, 16);
+            }
+            res.tx.push({ ref: ref, dir: dir, pence: amtP, date: date, name: (other && other.name) || '', info: info.slice(0, 140) });
+          });
+          key = r.continuation_key || '';
+          pages++;
+        } while (key && pages < 20);
+        outAcc.push(res);
+      } catch (x) {
+        errors[a.uid] = { message: String(x.message || x), code: x.code || 0 };
+      }
+    });
+  });
+  return { ok: true, accounts: outAcc, errors: errors };
+}
+function idx_(t) { var i = BAL_ORDER.indexOf(t); return i < 0 ? 99 : i; }
