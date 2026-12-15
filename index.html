@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=66</script>
+<script>window.FISK_VERSION=68</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -3511,12 +3511,18 @@ $('#reglist').addEventListener('click',async e=>{
 const regJust={};let ruPending=null;
 function findRegTx(u){
   const j=regJust[regItems.indexOf(u)];if(j){const x=txs.find(t=>t.at===j.at&&t.desc===j.desc);if(x)return x}
-  const f=FQ[u.freq]||FQ.monthly,h=f.days?Math.ceil(f.days/2):f.months*16;
+  const f=FQ[u.freq]||FQ.monthly,h=Math.ceil((f.days||f.months*31)*1.5);
   const occ=u.paid?(()=>{const n=new Date(),o=billOcc(u,new Date(n.getFullYear(),n.getMonth(),n.getDate()));return o.o1||o.o2})():u.due;
   const lo=ymd(new Date(occ.getFullYear(),occ.getMonth(),occ.getDate()-h));
   const keys=[u.name,u.party].filter(Boolean).map(pkey);
   const ok=t=>String(t.date)>=lo&&(u.kind==='move'?t.kind==='transfer'&&(u.auto?t.pot&&t.to===u.to:keys.includes(pkey(t.desc||''))):(u.kind==='in'?t.kind==='in':isOut(t))&&(keys.includes(pkey(t.desc||''))||keys.includes(pkey(partyOf(t)||''))));
-  return txs.filter(ok).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0))[0]||null;
+  const newest=xs=>xs.sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0))[0]||null;
+  const sameAcct=t=>u.kind==='move'||!u.account||!t.account||t.account===u.account;
+  const pool=txs.filter(t=>ok(t)&&sameAcct(t)),byName=pool.filter(t=>pkey(t.desc||'')===pkey(u.name));
+  const hit=newest(byName)||newest(pool.filter(t=>Number(t.pence)===Number(u.pence)))||newest(pool);if(hit)return hit;
+  // fall back: same amount and type, recently, on the same account
+  const lo2=ymd(new Date(Date.now()-h*864e5));
+  return newest(txs.filter(t=>String(t.date)>=lo2&&Number(t.pence)===Number(u.pence)&&(u.kind==='move'?t.kind==='transfer'&&t.to===u.to:(u.kind==='in'?t.kind==='in':isOut(t))&&(!u.account||t.account===u.account))));
 }
 function askUndoReg(b,u){
   const t=findRegTx(u);
