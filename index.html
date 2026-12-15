@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=63</script>
+<script>window.FISK_VERSION=65</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -619,9 +619,9 @@ ul{list-style:none;margin:0;padding:0}
 .reg b{font-size:16px;font-weight:600;overflow-wrap:anywhere;line-height:1.3}
 .reg small{grid-column:1/-1;color:var(--mute);font-size:13px;line-height:1.35}
 .reg .amt{font-weight:700;white-space:nowrap;font-size:16px}.reg .amt.in{color:var(--teal)}
-.reg .tick{display:none}
+.reg .rtick{display:none}
 .reg.done{background:color-mix(in srgb,var(--teal) 16%,var(--field));border-color:color-mix(in srgb,var(--teal) 45%,transparent);cursor:default}
-.reg.done .amt{color:var(--teal)}.reg.done .tick{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;margin-right:6px;vertical-align:2px}
+.reg.done .amt{color:var(--teal)}.reg.done .rtick{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font-size:0;line-height:0;margin-right:6px;vertical-align:2px}
 .reg.flash{animation:regFlash .5s ease}@keyframes regFlash{40%{transform:scale(1.02)}}
 .regsec{font-size:13px;font-weight:600;color:var(--mute);margin:10px 4px 0;text-transform:uppercase;letter-spacing:.04em}
 .regempty{font-size:14px;color:var(--mute);text-align:center;margin:2px 8px 10px;line-height:1.45}
@@ -3427,7 +3427,7 @@ function renderRegulars(){
   const row=(u,i)=>{
     const dd=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'}),when=u.paid?'Logged · next '+dd:u.dd?'Logs itself '+(u.days<=0?'today':u.days===1?'tomorrow':dd):u.days<0?'Was due '+dd:u.days===0?'Due today':u.days===1?'Due tomorrow':'Due '+dd;
     const sub=[when,u.kind==='move'?(u.auto?u.potNames.join(', '):(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to)):u.kind==='in'?[u.party?'from '+u.party:'',u.account?SHORT[u.account]||u.account:''].filter(Boolean).join(' · '):[u.party&&pkey(u.party)!==pkey(u.name)?'to '+u.party:'',catName(u.cat)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
-    return `<button type="button" class="reg${u.paid?' done':''}" data-reg="${i}" aria-pressed="${!!u.paid}" aria-label="${esc(u.name)}, ${fmt(u.pence)}, ${u.paid?'logged':'tap to log'}"><b><span class="tick" aria-hidden="true">✓</span>${esc(u.name)}</b><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':u.kind==='move'?'⇄ ':''}${fmt(u.pence)}</span><small>${esc(sub)}</small></button>`};
+    return `<button type="button" class="reg${u.paid?' done':''}" data-reg="${i}" aria-pressed="${!!u.paid}" aria-label="${esc(u.name)}, ${fmt(u.pence)}, ${u.paid?'logged':'tap to log'}"><b><span class="rtick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>${esc(u.name)}</b><span class="amt num${u.kind==='in'?' in':''}">${u.kind==='in'?'+':u.kind==='move'?'⇄ ':''}${fmt(u.pence)}</span><small>${esc(sub)}</small></button>`};
   const o=outs.map((u,i)=>row(u,i)).join(''),n=ins.map((u,i)=>row(u,outs.length+i)).join(''),mv=mvs.map((u,i)=>row(u,outs.length+ins.length+i)).join('');
   $('#reglist').innerHTML=(o?`<div class="regsec">Going out</div>${o}`:'')+(n?`<div class="regsec">Coming in</div>${n}`:'')+(mv?`<div class="regsec">Moves</div>${mv}`:'')
     ||'<p class="regempty">Nothing here yet. Set up your bills, income and regular moves on the Budgets page, then log them here with one tap.</p>';
