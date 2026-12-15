@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=70</script>
+<script>window.FISK_VERSION=71</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -751,7 +751,7 @@ ul{list-style:none;margin:0;padding:0}
   <h2>Google Sheet</h2>
   <div id="hhsheet"></div>
 </div></div>
-<div class="band" id="bankband"><div class="wrap card">
+<div class="band" id="bankband" hidden><div class="wrap card">
   <div class="h" style="margin:0"><h2 style="margin:0">Banks</h2><span class="mutep" id="banksub" style="font-size:13px"></span></div>
   <div id="banklist"></div>
   <button class="addb" id="bankconnect" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg>Connect your bank</button>
@@ -3100,7 +3100,7 @@ function openAcct(a){
 $('#accts').addEventListener('click',e=>{if(e.target.closest('form,input,button'))return;const c=e.target.closest('.acard');if(c)openAcct(c.dataset.a)});
 $('#acx').onclick=()=>dlgClose('ac');
 /* ---------- live bank feed (via the household's own helper in their Google account) ---------- */
-let bankCfg=null,bankBusy=false,bankWizard={};
+const BANKS_ON=false;let bankCfg=null,bankBusy=false,bankWizard={};
 const BANKLS='fisk.bank.local',HELPER='bank-helper.gs.txt';
 function loadBankLocal(){if(store)return;try{bankCfg=JSON.parse(localStorage.getItem(BANKLS)||'null')}catch(e){bankCfg=null}}
 function saveBank(){if(store)store.doc('meta/bank').set(bankCfg||{}).catch(fail);else try{localStorage.setItem(BANKLS,JSON.stringify(bankCfg))}catch(e){}renderBanks()}
@@ -3122,7 +3122,7 @@ function bankGuess(name){
 }
 const firstOfMonth=()=>todayStr().slice(0,8)+'01';
 async function bankSync(force){
-  if(bankBusy||readOnly||!bankCfg||!bankCfg.token||!(localMode||loaded))return;
+  if(!BANKS_ON||bankBusy||readOnly||!bankCfg||!bankCfg.token||!(localMode||loaded))return;
   const acc=bankCfg.accts||{},uids=Object.keys(acc).filter(u=>acc[u].acct&&!acc[u].expired);if(!uids.length)return;
   if(!force&&Date.now()-(bankCfg.synced||0)<15*60e3)return;
   bankBusy=true;const nb=$('#banknow');if(nb){nb.disabled=true;nb.textContent='Checking your bank…'}
@@ -3184,7 +3184,7 @@ async function importBank(r){
 }
 function bankAgo(ms){if(!ms)return 'not yet';const m=Math.round((Date.now()-ms)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
 function renderBanks(){
-  const band=$('#bankband');if(!band)return;band.hidden=!WEB_GOOGLE&&!/localhost|127\.0\.0\.1/.test(location.hostname);
+  const band=$('#bankband');if(!band)return;band.hidden=!BANKS_ON;if(!BANKS_ON)return;
   const acc=(bankCfg&&bankCfg.accts)||{},ids=Object.keys(acc),ro=readOnly;
   $('#banksub').textContent=ids.length?'Updated '+bankAgo(bankCfg.synced):'';
   $('#banknow').hidden=!ids.length||ro;$('#bankconnect').hidden=ro;
