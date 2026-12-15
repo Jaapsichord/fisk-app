@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=60</script>
+<script>window.FISK_VERSION=62</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -170,6 +170,9 @@ html,body{height:100%;overflow:hidden}
 .bkbank img{width:34px;height:34px;object-fit:contain;border-radius:8px;background:#fff}
 .bkacc{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--rule)}.bkacc:first-child{border-top:0}
 .bkacc b{font-weight:600}.bkacc small{color:var(--mute);font-size:13px}
+.bkgrp{border:1px solid var(--rule);border-radius:16px;padding:4px 14px;margin-top:10px}
+.bkhead{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.bkhead small{display:block;color:var(--mute);font-size:13px}.bkacts{display:flex;gap:14px}.bkhead .warnt{color:var(--claret)}
 .bkline{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
 .bkline:first-child{border-top:0}.bkline small{display:block;color:var(--mute);font-size:13px}.bkline .warnt{color:var(--claret)}
 .intot{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid var(--rule);padding-top:12px;margin-top:4px}
@@ -3118,9 +3121,13 @@ function renderBanks(){
   $('#banknow').hidden=!ids.length||ro;$('#bankconnect').hidden=ro;
   $('#bankconnect').lastChild.textContent=ids.length?'Connect another bank':'Connect your bank';
   if(!ids.length){$('#banklist').innerHTML='<p class="mutep" style="margin:6px 0 0">See your bank transactions and balances in Fisk automatically. It checks for new ones each time you open the app.</p>';return}
-  $('#banklist').innerHTML=ids.map(u=>{const a=acc[u],days=a.until?Math.round((new Date(a.until)-Date.now())/864e5):999;
-    const note=a.expired||days<0?'<span class="warnt">Needs reconnecting</span>':days<=14?`<span class="warnt">Reconnect within ${days} day${days===1?'':'s'}</span>`:(a.acct?'→ '+esc(SHORT[a.acct]||a.acct):'Not used');
-    return `<div class="bkline"><span><b>${esc(a.name)}${a.mask?' ••'+esc(a.mask):''}</b><small>${esc(a.bank||'')} · ${note}</small></span><button class="link" type="button" data-bkacc="${esc(u)}">Change</button></div>`}).join('');
+  const groups={};ids.forEach(u=>{const k=acc[u].session||acc[u].bank||'?';(groups[k]=groups[k]||[]).push(u)});
+  $('#banklist').innerHTML=Object.entries(groups).map(([sid,us])=>{
+    const a0=acc[us[0]],days=a0.until?Math.round((new Date(a0.until)-Date.now())/864e5):999,bad=us.some(u=>acc[u].expired)||days<0;
+    const head=`<div class="bkhead"><span><b>${esc(a0.bank||'Bank')}</b><small>${bad?'<span class="warnt">Needs reconnecting</span>':days<=14?`<span class="warnt">Reconnect within ${days} day${days===1?'':'s'}</span>`:'Connected until '+esc(new Date(a0.until||Date.now()).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</small></span>
+      ${ro?'':`<span class="bkacts"><button class="link" type="button" data-bkre="${esc(sid)}">Reconnect</button><button class="link" type="button" data-bkrm="${esc(sid)}" style="color:var(--claret)">Remove</button></span>`}</div>`;
+    return `<div class="bkgrp">${head}${us.map(u=>{const a=acc[u];return `<div class="bkline"><span><b>${esc(a.name)}${a.mask?' ••'+esc(a.mask):''}</b><small>${a.acct?'→ '+esc(SHORT[a.acct]||a.acct):'Not used'}</small></span>${ro?'':`<button class="link" type="button" data-bkacc="${esc(u)}">Change</button>`}</div>`}).join('')}</div>`}).join('')
+    +(ro?'':'<button class="link" type="button" id="bkhelper" style="margin-top:10px;font-size:14px">Bank helper settings</button>');
 }
 function bkOpen(title,html){$('#bktitle').textContent=title;$('#bkbody').innerHTML=html;if($('#bkdlg').hidden)dlgOpen('bk');$('#bkbody').scrollTop=0}
 function bkClose(){dlgClose('bk')}
@@ -3136,7 +3143,8 @@ function bkSetup1(){
   <li>Choose <b>generate the key in the browser</b>. A key file ending in <b>.pem</b> downloads. Keep it, you'll need it in step 3.</li>
   <li>Tap <b>Activate by linking accounts</b> and log in to each bank you want in Fisk.</li></ol>
   <a class="bkbtn" href="https://enablebanking.com/cp/applications" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Open Enable Banking ↗</a>
-  <div class="rsbtns" style="margin-top:16px"><button class="go" type="button" id="bk1n" style="margin:0">Done, next</button></div>`);
+  <div class="rsbtns" style="margin-top:16px">${bankCfg&&bankCfg.token?'<button class="ghost" type="button" id="bk1k">Just change the key</button>':''}<button class="go" type="button" id="bk1n" style="margin:0">Done, next</button></div>`);
+  const k=$('#bk1k');if(k)k.onclick=()=>{bankWizard.url=bankCfg.url;bkSetup3()};
   $('#bk1n').onclick=bkSetup2;
 }
 function bkSetup2(){
@@ -3178,13 +3186,13 @@ function bkSetup3(){
   };
 }
 let bankList=[];
-async function bkPick(){
-  bkOpen('Choose your bank','<p class="mutep">Loading banks…</p>');
+async function bkPick(only){
+  bkOpen(only?'Reconnect '+only:'Choose your bank','<p class="mutep">Loading banks…</p>');
   try{if(!bankList.length)bankList=(await bankCall('banks')).banks||[]}catch(e){$('#bkbody').innerHTML='<p class="mutep">Couldn’t load the list of banks. Check your connection and try again.</p>';return}
   const draw=q=>{const k=q.trim().toLowerCase();const xs=bankList.filter(b=>!k||b.name.toLowerCase().includes(k)).slice(0,60);
     $('#bkbanks').innerHTML=xs.map(b=>`<button type="button" class="bkbank" data-bank="${esc(b.name)}">${b.logo?`<img src="${esc(b.logo)}" alt="" loading="lazy">`:''}<span>${esc(b.name)}</span></button>`).join('')||'<p class="mutep">No banks match.</p>'};
   $('#bkbody').innerHTML=`<label class="fl">Search<input id="bkq" type="search" placeholder="e.g. Lloyds" autocomplete="off"></label><div id="bkbanks"></div>`;
-  draw('');$('#bkq').oninput=e=>draw(e.target.value);
+  if(only){$('#bkq').value=only;draw(only)}else draw('');$('#bkq').oninput=e=>draw(e.target.value);
   $('#bkbanks').onclick=async e=>{
     const b=e.target.closest('[data-bank]');if(!b)return;const bank=bankList.find(x=>x.name===b.dataset.bank);
     b.disabled=true;b.lastChild.textContent='Opening '+bank.name+'…';
@@ -3202,16 +3210,20 @@ function bkMap(uids,title){
     hit=ACCTS.filter(x=>!taken.has(x)&&words(x).some(y=>['joint','saving','savings','isa'].includes(y)&&(w.has(y)||w.has(y.replace(/s$/,''))||w.has(y+'s'))));return hit.length===1?hit[0]:''};
   bkOpen(title||'Which account is which?',`<p style="margin:0 0 8px">Pick the Fisk account each bank account feeds. Choose “Don’t use” for any you don’t want in Fisk.</p>`+
     uids.map(u=>{const a=acc[u],g=guess(a);return `<div class="bkacc"><b>${esc(a.name)}${a.mask?' ••'+esc(a.mask):''}</b><small>${esc(a.bank||'')}</small>
-      <select data-map="${esc(u)}"><option value="">Don’t use</option>${ACCTS.map(x=>`<option${x===g?' selected':''}>${esc(x)}</option>`).join('')}</select></div>`}).join('')+
-    `<div class="rsbtns" style="margin-top:14px">${uids.length===1&&acc[uids[0]].acct?`<button class="ghost" type="button" id="bkforget" style="color:var(--claret)">Remove bank</button>`:''}<button class="go" type="button" id="bkmapok" style="margin:0">Save</button></div>`);
+      <select data-map="${esc(u)}"><option value="">Don’t use</option>${ACCTS.map(x=>`<option${x===g?' selected':''}>${esc(x)}</option>`).join('')}<option value="__new">+ New Fisk account…</option></select>
+      <input data-newname="${esc(u)}" hidden placeholder="Name for the new account" value="${esc(a.name)}" maxlength="40"></div>`}).join('')+
+    `<div class="rsbtns" style="margin-top:14px"><button class="go" type="button" id="bkmapok" style="margin:0">Save</button></div>`);
+  $('#bkbody').addEventListener('change',e=>{const sel=e.target.closest('[data-map]');if(!sel)return;const inp=$('#bkbody').querySelector(`[data-newname="${CSS.escape(sel.dataset.map)}"]`);if(inp){inp.hidden=sel.value!=='__new';if(!inp.hidden)inp.focus()}});
   $('#bkmapok').onclick=()=>{
-    const used={};let dup='';document.querySelectorAll('#bkbody [data-map]').forEach(sel=>{const v=sel.value;acc[sel.dataset.map].acct=v;if(v){if(used[v])dup=v;used[v]=1}});
+    const add=[];let bad=false;
+    document.querySelectorAll('#bkbody [data-map]').forEach(sel=>{if(sel.value!=='__new')return;const n=$('#bkbody').querySelector(`[data-newname="${CSS.escape(sel.dataset.map)}"]`).value.trim().slice(0,40);
+      if(!n){bad=true;return}const ex=ACCTS.concat(add).find(a=>a.toLowerCase()===n.toLowerCase());if(!ex)add.push(n);sel.dataset.newacct=ex||n});
+    if(bad){toast('Name the new account');return}
+    if(add.length){if(!hh)hh={name:'Our household',accounts:[...ACCTS],savings:SAVE,folder:null,sheet:null,members:me?[{id:me,role:'Owner'}]:[],created:Date.now()};hh.accounts=[...ACCTS,...add];applyHH(hh);saveHH();try{render()}catch(x){}}
+    const used={};let dup='';document.querySelectorAll('#bkbody [data-map]').forEach(sel=>{const v=sel.value==='__new'?sel.dataset.newacct:sel.value;acc[sel.dataset.map].acct=v;if(v){if(used[v])dup=v;used[v]=1}});
     if(dup&&!confirmDup(dup))return;
     saveBank();bkClose();bankSync(true);
   };
-  const fg=$('#bkforget');if(fg)fg.onclick=async()=>{const a=acc[uids[0]];const same=Object.keys(acc).filter(u=>acc[u].session===a.session);
-    try{await bankCall('forget',{id:a.session})}catch(e){}
-    same.forEach(u=>delete acc[u]);saveBank();bkClose();toast('Removed '+(a.bank||'bank'))};
 }
 function confirmDup(v){toast('Two bank accounts point at '+(SHORT[v]||v)+'. Their balances will be added together.');return true}
 async function bankReturn(){
@@ -3226,8 +3238,9 @@ async function bankReturn(){
     bkOpen('Connecting…','<p class="mutep">Fetching your accounts…</p>');
     try{
       const r=await bankCall('finish',{code}),sess=r.session;bankCfg.accts=bankCfg.accts||{};
+      const oldSess=new Set();(sess.accounts||[]).forEach(a=>{Object.entries(bankCfg.accts).forEach(([u,x])=>{if(u!==a.uid&&x.bank===sess.bank&&x.name===a.name&&(x.mask||'')===(a.mask||'')){bankCfg.accts[a.uid]={...x};oldSess.add(x.session);delete bankCfg.accts[u]}})});
       (sess.accounts||[]).forEach(a=>{const old=bankCfg.accts[a.uid]||{};bankCfg.accts[a.uid]={...old,name:a.name,mask:a.mask,bank:sess.bank,session:sess.id,until:sess.valid_until,expired:false}});
-      saveBank();
+      saveBank();oldSess.forEach(id=>{if(id&&id!==sess.id&&!Object.values(bankCfg.accts).some(x=>x.session===id))bankCall('forget',{id}).catch(()=>{})});
       if(!(sess.accounts||[]).length){bkOpen('Nothing to show','<p>No accounts came back. In Enable Banking’s free mode, accounts must first be linked in its control panel (step 1, last point).</p>');return}
       bkMap(sess.accounts.map(a=>a.uid),'Connected '+(sess.bank||'your bank'));
     }catch(e){bkOpen('That didn’t work','<p>Your bank connection couldn’t be finished. Try connecting again.</p>')}
@@ -3236,8 +3249,15 @@ async function bankReturn(){
 }
 $('#bankconnect').onclick=()=>{if(bankCfg&&bankCfg.token)bkPick();else bkSetup1()};
 $('#banknow').onclick=()=>bankSync(true);
-$('#banklist').addEventListener('click',e=>{const b=e.target.closest('[data-bkacc]');if(!b)return;const a=bankCfg.accts[b.dataset.bkacc];
-  if(a.expired||(a.until&&new Date(a.until)<Date.now())){bkPick();return}bkMap([b.dataset.bkacc],a.name)});
+$('#banklist').addEventListener('click',async e=>{
+  if(e.target.closest('#bkhelper')){bankWizard.url=bankCfg&&bankCfg.url||'';bkSetup1();return}
+  const acc=bankCfg.accts,inGrp=sid=>Object.keys(acc).filter(u=>(acc[u].session||acc[u].bank)===sid);
+  const re=e.target.closest('[data-bkre]');if(re){const a=acc[inGrp(re.dataset.bkre)[0]];bkPick(a&&a.bank);return}
+  const rm=e.target.closest('[data-bkrm]');if(rm){const us=inGrp(rm.dataset.bkrm),a=acc[us[0]];
+    if(!rm.dataset.sure){rm.dataset.sure=1;rm.textContent='Tap again to remove';setTimeout(()=>{if(rm.isConnected){delete rm.dataset.sure;rm.textContent='Remove'}},4000);return}
+    try{if(a.session)await bankCall('forget',{id:a.session})}catch(x){}
+    us.forEach(u=>delete acc[u]);saveBank();toast('Removed '+(a.bank||'bank')+'. Its past entries stay in Fisk.');return}
+  const b=e.target.closest('[data-bkacc]');if(!b)return;const a=acc[b.dataset.bkacc];bkMap([b.dataset.bkacc],a.name)});
 document.addEventListener('click',async e=>{const b=e.target.closest('#bkbody [data-copy]');if(!b)return;toast(await copyText(b.dataset.copy)?'Copied':"Couldn't copy")});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>bankSync(false),2500)});
 loadBankLocal();renderBanks();bankReturn();
