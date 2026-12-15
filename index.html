@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=68</script>
+<script>window.FISK_VERSION=69</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -316,12 +316,12 @@ ul{list-style:none;margin:0;padding:0}
 </div></section>
 
 <section class="band"><div class="wrap card">
-  <div class="h"><h2>Budgets</h2><a class="link" href="#budgets">Edit</a></div>
+  <div class="h"><span class="hup"><h2>Budgets</h2><button class="upbtn" type="button" id="catup" hidden aria-label="Show fewer budgets"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></span><a class="link" href="#budgets">Edit</a></div>
   <div id="cats"></div>
 </div></section>
 
 <section class="band" id="potsec" hidden><div class="wrap card">
-  <div class="h"><h2>Pots</h2><span class="mutep num" id="potsum" style="font-size:14px"></span></div>
+  <div class="h"><span class="hup"><h2>Pots</h2><button class="upbtn" type="button" id="potup" hidden aria-label="Show fewer pots"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></span><span class="mutep num" id="potsum" style="font-size:14px"></span></div>
   <div id="pots"></div>
 </div></section>
 
@@ -462,7 +462,7 @@ ul{list-style:none;margin:0;padding:0}
   </div></div>
   <div class="band"><div class="wrap card">
     <div class="h"><h2 id="ptitle">Who you pay</h2></div>
-    <div class="chips" id="pchips"></div>
+    <div id="pchips"></div>
     <p class="mutep" id="pnone" hidden>No one yet. Add who you paid when you log a spend, or scan a receipt.</p>
   </div></div>
   <div class="band"><div class="wrap card">
@@ -476,7 +476,7 @@ ul{list-style:none;margin:0;padding:0}
   <button class="back" id="pback"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>History</button>
   <h2 id="pname" style="font-size:28px;margin-top:10px"></h2>
   <div class="pfig"><div><span>Paid to them</span><b class="num" id="pout"></b></div><div><span>Received from them</span><b class="num" id="pin"></b></div><div><span>Transactions</span><b class="num" id="pcount"></b></div></div>
-  <ul id="ptx"></ul>
+  <div id="ptx"></div>
 </div></div>
 </section>
 
@@ -658,6 +658,20 @@ ul{list-style:none;margin:0;padding:0}
 .cattog i{width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .35s cubic-bezier(.3,.8,.25,1)}
 .cattog[aria-expanded=true] i{transform:translateY(2px) rotate(225deg)}
 .cattog:active{transform:scale(.98)}
+.hup{display:inline-flex;align-items:center;gap:10px}
+.upbtn{width:32px;height:32px;border-radius:99px;border:0;background:var(--field);color:var(--teal);display:grid;place-items:center;cursor:pointer;animation:upIn .3s ease}
+.upbtn:active{transform:scale(.92)}@keyframes upIn{from{opacity:0;transform:translateY(4px)}}
+.prow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 12px 10px 16px;margin-top:8px;border:1px solid var(--rule);border-radius:14px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.prow:active{background:var(--field)}
+.prow .pn{flex:1;min-width:0;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .pv{display:grid;justify-items:end;font-size:14px;white-space:nowrap}.prow .pv .in{color:var(--teal)}
+.prow svg{flex:none;color:var(--mute)}
+.pday{margin-top:16px}.pday:first-child{margin-top:6px}
+.pday h4{margin:0;padding-bottom:6px;border-bottom:1.5px solid var(--ink);font-size:14px;font-weight:700;letter-spacing:.02em}
+.pent{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 4px 12px 14px;border-bottom:1px solid var(--rule);cursor:pointer}
+.pent b{font-weight:600;font-size:16px;overflow-wrap:anywhere;min-width:0}
+.pent .a{font-weight:700;font-size:16px;white-space:nowrap;text-align:right}.pent .a.in{color:var(--teal)}
+.pent small{grid-column:1/-1;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 
 /* setup + household */
 .setup{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;padding-top:var(--sat,0px);padding-bottom:var(--sab,0px)}
@@ -1264,6 +1278,7 @@ function renderOverview(){
     return `<div class="row${bal<0?' over':''}" data-pot="${esc(c.id)}" role="button" tabindex="0"><div class="rl"><div><div class="rn">${esc(c.name)}${potReal(c)?'':' <span class="tag">Estimate</span>'}</div><div class="rs">${sub}</div></div><div class="rv"><b class="num">${fmt(Math.abs(bal))}</b><small>${bal<0?'over':''}</small></div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`};
   $('#potsec').hidden=!pots.length;
   const potHtml=pots.slice().sort((a,b)=>(b.avail-b.spent)-(a.avail-a.spent)).map(potRow),pex=potHtml.length-3;
+  $('#potup').hidden=!(potsOpen&&pex>0);
   $('#pots').innerHTML=potHtml.slice(0,3).join('')+(pex>0?`<div class="catmore${potsOpen?' open':''}" id="potmore"><div>${potHtml.slice(3).join('')}</div></div>
     <button class="cattog" type="button" id="pottog" aria-expanded="${potsOpen}" aria-controls="potmore"><span>${potsOpen?'Show fewer':`Show ${pex} more pot${pex>1?'s':''}`}</span><i aria-hidden="true"></i></button>`:'');
   $('#potsum').textContent=pots.length?fmt(inPots)+' total':'';
@@ -1275,7 +1290,7 @@ function renderOverview(){
     const val=avail>0||s?`<b class="num">${fmt(Math.abs(left))}</b><small>${left<0?'over':'left'}</small>`:'<small>No monthly amount</small>';
     return `<div class="row ${cls}"><div class="rl"><div><div class="rn">${esc(c.name)}</div><div class="rs">${sub}</div></div><div class="rv">${val}</div></div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div></div>`});
   if(unc)rowHtml.push(`<div class="row over"><div class="rl"><div><div class="rn">Uncategorised</div><div class="rs">Spent without a budget</div></div><div class="rv"><b class="num">${fmt(unc)}</b><small>spent</small></div></div></div>`);
-  const SHOW=3,extra=rowHtml.length-SHOW;
+  const SHOW=3,extra=rowHtml.length-SHOW;$('#catup').hidden=!(catsOpen&&extra>0);
   $('#cats').innerHTML=!rowHtml.length?'<p class="mutep">No budgets yet. Set them up on the Budgets page.</p>':
     rowHtml.slice(0,SHOW).join('')+(extra>0?`<div class="catmore${catsOpen?' open':''}" id="catmore"><div>${rowHtml.slice(SHOW).join('')}</div></div>
     <button class="cattog" type="button" id="cattog" aria-expanded="${catsOpen}" aria-controls="catmore"><span>${catsOpen?'Show fewer':`Show ${extra} more budget${extra>1?'s':''}`}</span><i aria-hidden="true"></i></button>`:'');
@@ -1626,13 +1641,23 @@ function renderHistory(){
     const p=ps.find(x=>x.key===party);
     $('#pname').textContent=p?p.name:'';
     $('#pout').textContent=fmt(p?p.out:0);$('#pin').textContent=fmt(p?p.inn:0);$('#pcount').textContent=list.length;
-    $('#ptx').innerHTML=list.map(txLine).join('');
+    let day='',html='';
+    list.forEach(t=>{
+      if(t.date!==day){if(day)html+='</div>';day=t.date;const [y,m,d]=String(t.date).split('-').map(Number);
+        html+=`<div class="pday"><h4>${esc(new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'}))}</h4>`}
+      const inn=t.kind==='in',mv=t.kind==='transfer';
+      const from=mv?`${SHORT[t.from]||t.from||'?'} → ${SHORT[t.to]||t.to||'?'}`:(inn?'Into ':'From ')+(t.account||'');
+      const extra=!mv&&t.cat&&t.cat!=='income'&&catName(t.cat)?' · '+catName(t.cat):'';
+      html+=`<div class="pent"${readOnly?'':` data-edit="${esc(t.id)}" role="button" tabindex="0"`}><b>${esc(t.desc||partyOf(t)||'Entry')}</b><span class="a num${inn?' in':''}">${mv?'⇄ ':inn?'+':'−'}${fmt(t.pence)}</span><small>${esc(from+extra)}</small></div>`;
+    });
+    $('#ptx').innerHTML=html?html+'</div>':'';
     return;
   }
   const q=hq.trim().toLowerCase();
-  const shownP=q?ps.filter(p=>p.key.includes(q)):ps.slice(0,24);
+  const shownP=q?ps.filter(p=>p.key.includes(q)):ps;
   $('#ptitle').textContent=q?'Matches':'Who you pay';
-  $('#pchips').innerHTML=shownP.map(p=>`<button class="chip" data-p="${esc(p.key)}">${esc(p.name)}<small>${p.out?'−'+fmt(p.out):''}${p.out&&p.inn?' / ':''}${p.inn?'+'+fmt(p.inn):''}</small></button>`).join('');
+  const chev='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  $('#pchips').innerHTML=shownP.slice().sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})).map(p=>`<button class="prow" type="button" data-p="${esc(p.key)}"><span class="pn">${esc(p.name)}</span><span class="pv">${p.out?`<span class="num">−${fmt(p.out)}</span>`:''}${p.inn?`<span class="num in">+${fmt(p.inn)}</span>`:''}</span>${chev}</button>`).join('');
   $('#pnone').hidden=shownP.length>0;if(q&&!shownP.length)$('#pnone').textContent='No payees or payers match.';else $('#pnone').textContent='No one yet. Add who you paid when you log a spend, or scan a receipt.';
   $('#hres').hidden=!q;
   if(q){
@@ -2959,9 +2984,11 @@ const fsel=(()=>{
   document.querySelectorAll('input[name=ap]').forEach(r=>{r.checked=r.value===cur;r.addEventListener('change',()=>{if(r.checked)set(r.value)})});
 })();
 
+$('#catup').onclick=()=>{const t=$('#cattog');if(t&&catsOpen)t.click()};
+$('#potup').onclick=()=>{const t=$('#pottog');if(t&&potsOpen)t.click()};
 $('#cats').addEventListener('click',e=>{
   const b=e.target.closest('#cattog');if(!b)return;
-  catsOpen=!catsOpen;const m=$('#catmore'),n=m.querySelectorAll(':scope>div>.row').length;
+  catsOpen=!catsOpen;$('#catup').hidden=!catsOpen;const m=$('#catmore'),n=m.querySelectorAll(':scope>div>.row').length;
   m.classList.toggle('open',catsOpen);b.setAttribute('aria-expanded',catsOpen);
   b.querySelector('span').textContent=catsOpen?'Show fewer':`Show ${n} more budget${n>1?'s':''}`;
   if(!catsOpen){const r=$('#cats').getBoundingClientRect();if(r.top<0)$('#cats').closest('.card').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
@@ -2969,7 +2996,7 @@ $('#cats').addEventListener('click',e=>{
 $('#pots').addEventListener('click',e=>{
   const pr=e.target.closest('[data-pot]');if(pr&&!readOnly){openBudget(pr.dataset.pot);return}
   const b=e.target.closest('#pottog');if(!b)return;
-  potsOpen=!potsOpen;const m=$('#potmore'),n=m.querySelectorAll(':scope>div>.row').length;
+  potsOpen=!potsOpen;$('#potup').hidden=!potsOpen;const m=$('#potmore'),n=m.querySelectorAll(':scope>div>.row').length;
   m.classList.toggle('open',potsOpen);b.setAttribute('aria-expanded',potsOpen);
   b.querySelector('span').textContent=potsOpen?'Show fewer':`Show ${n} more pot${n>1?'s':''}`;
   if(!potsOpen){const r=$('#pots').getBoundingClientRect();if(r.top<0)$('#pots').closest('.card').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
@@ -3338,7 +3365,7 @@ $('#edform').addEventListener('submit',async e=>{
   }catch(err){fail(err)}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;if(b.closest('#acdlg'))dlgClose('ac');openEdit(b.dataset.edit)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('li[data-edit],.axr[data-edit]'))e.target.click()});$('#acbg').onclick=()=>dlgClose('ac');
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('li[data-edit],.axr[data-edit],.pent[data-edit]'))e.target.click()});$('#acbg').onclick=()=>dlgClose('ac');
 $('#inx').onclick=()=>dlgClose('in');$('#inbg').onclick=()=>dlgClose('in');
 let pfAcc='';
 function openPotFrom(acc){
