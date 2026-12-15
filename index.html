@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=69</script>
+<script>window.FISK_VERSION=70</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -659,8 +659,9 @@ ul{list-style:none;margin:0;padding:0}
 .cattog[aria-expanded=true] i{transform:translateY(2px) rotate(225deg)}
 .cattog:active{transform:scale(.98)}
 .hup{display:inline-flex;align-items:center;gap:10px}
-.upbtn{width:32px;height:32px;border-radius:99px;border:0;background:var(--field);color:var(--teal);display:grid;place-items:center;cursor:pointer;animation:upIn .3s ease}
-.upbtn:active{transform:scale(.92)}@keyframes upIn{from{opacity:0;transform:translateY(4px)}}
+.upbtn{width:30px;height:30px;margin:-10px 0;flex:none;border-radius:99px;border:0;background:var(--field);color:var(--teal);display:grid;place-items:center;cursor:pointer;transition:opacity .25s,transform .25s}
+.upbtn[hidden]{display:grid;visibility:hidden;opacity:0;transform:translateY(4px);pointer-events:none}
+.upbtn:active{transform:scale(.92)}
 .prow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 12px 10px 16px;margin-top:8px;border:1px solid var(--rule);border-radius:14px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .prow:active{background:var(--field)}
 .prow .pn{flex:1;min-width:0;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
