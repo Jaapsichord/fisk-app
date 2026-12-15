@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=71</script>
+<script>window.FISK_VERSION=73</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -325,12 +325,6 @@ ul{list-style:none;margin:0;padding:0}
   <div id="pots"></div>
 </div></section>
 
-<section class="band"><div class="wrap card">
-  <div class="h"><h2>Entries</h2><input id="q" type="search" placeholder="Search" aria-label="Search entries"></div>
-  <ul id="list"></ul>
-  <p id="empty" class="mutep">Nothing logged this month yet.</p>
-  <div class="foot"><span id="count"></span><button class="link" id="csv">Copy as CSV</button></div>
-</div></section>
 </section>
 
 <!-- ================= BUDGETS ================= -->
@@ -361,6 +355,7 @@ ul{list-style:none;margin:0;padding:0}
 </style>
 <section data-view="budgets" hidden>
 <div class="band top" id="insec"><div class="wrap card">
+  <a class="link hback" href="#overview" style="display:inline-flex;align-items:center;gap:4px;margin-bottom:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</a>
   <h1 style="font-size:clamp(30px,5cqi,42px)">Your plan</h1>
   <h2 style="margin-top:6px">Regular payments in</h2>
   <div id="rinlist"></div>
@@ -415,6 +410,12 @@ ul{list-style:none;margin:0;padding:0}
   <p id="fixnone" class="ok">All square. Nothing to move.</p>
 </div></div>
 
+<div class="band"><div class="wrap card">
+  <h2>Your accounts</h2>
+  <p class="mutep" style="margin:6px 0 4px;font-size:14px">Add, remove or choose your savings account.</p>
+  <div id="hhaccts"></div>
+  <form class="hform" id="hhacct"><input id="hhacctn" placeholder="New account name" aria-label="New account name" maxlength="40" autocomplete="off"><button class="ghost" type="submit">Add</button></form>
+</div></div>
 <div class="band" id="shotband"><div class="wrap card">
   <h2>Update from a screenshot</h2>
   <p class="mutep" style="margin:6px 0 12px">Screenshot your banking app's account list and Fisk reads the balances.</p>
@@ -444,6 +445,15 @@ ul{list-style:none;margin:0;padding:0}
 .chip small{color:var(--mute);font-size:12px}
 .pfig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 4px}
 .pfig div{background:var(--field);border-radius:16px;padding:12px 14px;display:grid}.pfig span{font-size:12px;color:var(--mute)}.pfig b{font-size:18px;font-weight:600}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pmenuw{position:relative}
+.pmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;min-width:200px;background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;display:grid}
+.pmenu[hidden]{display:none}
+.pmenu button{border:0;background:none;color:var(--ink);font:inherit;font-weight:600;text-align:left;padding:13px 14px;border-radius:11px;cursor:pointer}
+.pmenu button:active,.pmenu button[aria-current=true]{background:var(--field);color:var(--teal)}
+.pmonth{gap:8px}.pmonth h2{flex:1;text-align:center;margin:0}
+.mnav{width:38px;height:38px;border-radius:99px;border:0;background:var(--field);color:var(--teal);display:grid;place-items:center;cursor:pointer;flex:none}
+.mnav:disabled{opacity:.35;cursor:default}
 .back{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--teal);font-weight:600;padding:0}
 #htx li,#ptx li{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--rule)}
 #htx li:first-child,#ptx li:first-child{border-top:0}
@@ -451,21 +461,33 @@ ul{list-style:none;margin:0;padding:0}
 </style>
 <section data-view="history" hidden>
 <div class="band top"><div class="wrap">
-  <h1 style="font-size:clamp(30px,5cqi,42px)">History</h1>
+  <div class="phead"><h1 style="font-size:clamp(30px,5cqi,42px);margin:0" id="phtitle">Payments</h1>
+    <div class="pmenuw"><button class="hhbtn" type="button" id="pmenub" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="pmenu" id="pmenu" role="menu" hidden>
+        <button type="button" role="menuitem" data-pp="entries">All payments</button>
+        <button type="button" role="menuitem" data-pp="payees">Payees</button>
+        <button type="button" role="menuitem" data-pp="months">Past months</button>
+      </div></div></div>
   <label class="hsearch" style="display:block;margin-top:14px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" type="search" placeholder="Search payments, people, amounts" aria-label="Search history"></label>
 </div></div>
 
 <div id="hmain">
+<div class="band" id="pnl-entries"><div class="wrap card">
+  <div class="h pmonth"><button class="mnav" type="button" id="mprev" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="pmname">This month</h2><button class="mnav" type="button" id="mnext" aria-label="Next month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><input id="q" type="search" hidden aria-hidden="true"></div>
+  <ul id="list"></ul>
+  <p id="empty" class="mutep">Nothing logged this month yet.</p>
+  <div class="foot"><span id="count"></span><button class="link" id="csv">Copy as CSV</button></div>
+</div></div>
   <div class="band" id="hres" hidden><div class="wrap card">
     <div class="h"><h2 id="hrestitle">Results</h2><span class="mutep" id="hrescount"></span></div>
     <ul id="htx"></ul>
   </div></div>
-  <div class="band"><div class="wrap card">
-    <div class="h"><h2 id="ptitle">Who you pay</h2></div>
+  <div class="band" id="pnl-payees" hidden><div class="wrap card">
+    <div class="h"><h2 id="ptitle">Payees</h2></div>
     <div id="pchips"></div>
     <p class="mutep" id="pnone" hidden>No one yet. Add who you paid when you log a spend, or scan a receipt.</p>
   </div></div>
-  <div class="band"><div class="wrap card">
+  <div class="band" id="pnl-months" hidden><div class="wrap card">
     <div class="h"><h2>Past months</h2></div>
     <div id="months"></div>
     <p class="mutep" id="mnone" hidden>Months appear here once you've logged something.</p>
@@ -473,7 +495,7 @@ ul{list-style:none;margin:0;padding:0}
 </div>
 
 <div class="band" id="pdetail" hidden><div class="wrap card">
-  <button class="back" id="pback"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>History</button>
+  <button class="back" id="pback"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Payees</button>
   <h2 id="pname" style="font-size:28px;margin-top:10px"></h2>
   <div class="pfig"><div><span>Paid to them</span><b class="num" id="pout"></b></div><div><span>Received from them</span><b class="num" id="pin"></b></div><div><span>Transactions</span><b class="num" id="pcount"></b></div></div>
   <div id="ptx"></div>
@@ -735,11 +757,6 @@ ul{list-style:none;margin:0;padding:0}
   <form class="hform" id="hhinv"><input type="email" id="hhemail" placeholder="Their Google email" aria-label="Email to invite" autocomplete="off"><button class="ghost" type="submit">Invite</button></form>
 </div></div>
 <div class="band"><div class="wrap card">
-  <h2>Accounts</h2>
-  <div id="hhaccts"></div>
-  <form class="hform" id="hhacct"><input id="hhacctn" placeholder="New account name" aria-label="New account name" maxlength="40" autocomplete="off"><button class="ghost" type="submit">Add</button></form>
-</div></div>
-<div class="band"><div class="wrap card">
   <h2>Appearance</h2>
   <div class="seg apseg" role="radiogroup" aria-label="Appearance">
     <label><input type="radio" name="ap" value="auto"><span>Auto</span></label>
@@ -816,7 +833,7 @@ ul{list-style:none;margin:0;padding:0}
 </section>
 
 </div>
-<nav class="tabs" aria-label="Sections"><span class="ind" aria-hidden="true"></span><a href="#overview" aria-label="Overview" title="Overview"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></a><a href="#accounts" aria-label="Accounts" title="Accounts"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg></a><a href="#budgets" aria-label="Budgets" title="Budgets"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 17h6M18 7h2M14 17h6"/><circle cx="16" cy="7" r="2"/><circle cx="12" cy="17" r="2"/></svg></a><a href="#history" aria-label="History" title="History"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></a><a href="#insights" aria-label="Insights" title="Insights"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a></nav>
+<nav class="tabs" aria-label="Sections"><span class="ind" aria-hidden="true"></span><a href="#overview" aria-label="Overview" title="Overview"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></a><a href="#accounts" aria-label="Accounts" title="Accounts"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg></a><a href="#history" aria-label="Payments" title="Payments"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/></svg></a><a href="#insights" aria-label="Insights" title="Insights"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a></nav>
 <div id="toast" role="status" aria-live="polite"><i class="tic" aria-hidden="true"></i><span></span><button hidden>Undo</button></div>
 <div class="sbg" id="sbg" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="stitle" hidden>
@@ -1100,7 +1117,7 @@ function stats(mk){
 
 /* ---------- views ---------- */
 function toTop(){window.scrollTo(0,0);const sc=$('#screen');if(sc)sc.scrollTop=0}
-const VIEWS=['overview','accounts','budgets','history','insights','receipt','household'];
+const VIEWS=['overview','accounts','history','insights','budgets','receipt','household'];
 let curView=null,swapT=0,swipeOut=false,swipeFrom=0,swipeV=0;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function moveInd(){
@@ -1176,6 +1193,7 @@ function corrections(){
   return moves;
 }
 function renderAccounts(){
+  try{renderAcctSetup()}catch(e){console.warn(e)}
   const b=balances(),box=$('#accts');
   if(!box.contains(document.activeElement)){
     box.innerHTML=ACCTS.map(a=>{
@@ -1636,7 +1654,7 @@ function renderHistory(){
   const ps=parties();
   $('#parties').innerHTML=ps.slice(0,200).map(p=>`<option value="${esc(p.name)}">`).join('');
   if(curView!=='history')return;
-  $('#hmain').hidden=!!party;$('#pdetail').hidden=!party;
+  $('#hmain').hidden=!!party;$('#pdetail').hidden=!party;try{renderPmonth()}catch(e){}
   if(party){
     const list=txs.filter(t=>pkey(partyOf(t))===party).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0));
     const p=ps.find(x=>x.key===party);
@@ -1656,11 +1674,11 @@ function renderHistory(){
   }
   const q=hq.trim().toLowerCase();
   const shownP=q?ps.filter(p=>p.key.includes(q)):ps;
-  $('#ptitle').textContent=q?'Matches':'Who you pay';
+  $('#ptitle').textContent=q?'Matching payees':'Payees';
   const chev='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   $('#pchips').innerHTML=shownP.slice().sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})).map(p=>`<button class="prow" type="button" data-p="${esc(p.key)}"><span class="pn">${esc(p.name)}</span><span class="pv">${p.out?`<span class="num">−${fmt(p.out)}</span>`:''}${p.inn?`<span class="num in">+${fmt(p.inn)}</span>`:''}</span>${chev}</button>`).join('');
   $('#pnone').hidden=shownP.length>0;if(q&&!shownP.length)$('#pnone').textContent='No payees or payers match.';else $('#pnone').textContent='No one yet. Add who you paid when you log a spend, or scan a receipt.';
-  $('#hres').hidden=!q;
+  $('#hres').hidden=!q;['entries','payees','months'].forEach(x=>{const el=$('#pnl-'+x);if(el)el.hidden=q?x!=='payees':x!==ppanel});
   if(q){
     const qn=q.replace(/[£,]/g,'');
     const hits=txs.filter(t=>{
@@ -1682,9 +1700,21 @@ function renderHistory(){
     return `<button class="mrow${over?' row over':''}" data-m="${k}"><b>${esc(new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</b><span class="num">${fmt(r.out)} spent</span><small>${r.n} entr${r.n===1?'y':'ies'}${r.inn?' · '+fmt(r.inn)+' in':''}</small><small class="num">${base?(over?fmt(r.main-base)+' over':fmt(base-r.main)+' under'):''}</small>${base?`<div class="bar"><i style="width:${w.toFixed(1)}%"></i></div>`:''}</button>`}).join('');
 }
 $('#hq').addEventListener('input',e=>{hq=e.target.value;renderHistory()});
-$('#pchips').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;party=b.dataset.p;toTop();renderHistory();$('#pdetail').classList.add('in-r');setTimeout(()=>$('#pdetail').classList.remove('in-r'),320)});
+$('#pchips').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pmenu(false);party=b.dataset.p;toTop();renderHistory();$('#pdetail').classList.add('in-r');setTimeout(()=>$('#pdetail').classList.remove('in-r'),320)});
 $('#pback').onclick=()=>{party=null;renderHistory();$('#hmain').classList.add('in-l');setTimeout(()=>$('#hmain').classList.remove('in-l'),320)};
-$('#months').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;month=b.dataset.m;location.hash='overview'});
+let ppanel='entries';
+function showPanel(k){ppanel=k;party=null;['entries','payees','months'].forEach(x=>{const el=$('#pnl-'+x);if(el)el.hidden=x!==k});
+  $('#phtitle').textContent=k==='payees'?'Payees':k==='months'?'Past months':'Payments';
+  document.querySelectorAll('#pmenu [data-pp]').forEach(b=>b.setAttribute('aria-current',b.dataset.pp===k));toTop();renderHistory()}
+function pmenu(open){$('#pmenu').hidden=!open;$('#pmenub').setAttribute('aria-expanded',open)}
+$('#pmenub').onclick=e=>{e.stopPropagation();pmenu($('#pmenu').hidden)};
+$('#pmenu').onclick=e=>{const b=e.target.closest('[data-pp]');if(!b)return;pmenu(false);showPanel(b.dataset.pp)};
+document.addEventListener('click',e=>{if(!$('#pmenu').hidden&&!e.target.closest('.pmenuw'))pmenu(false)});
+$('#months').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;month=b.dataset.m;renderOverview();showPanel('entries')});
+const shiftMonth=d=>{const [y,m]=month.split('-').map(Number),n=new Date(y,m-1+d,1);const k=n.getFullYear()+'-'+pad(n.getMonth()+1);if(d>0&&k>todayStr().slice(0,7))return;month=k;renderOverview();renderPmonth()};
+function renderPmonth(){const [y,m]=month.split('-').map(Number),now=todayStr().slice(0,7);
+  $('#pmname').textContent=month===now?'This month':new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});$('#mnext').disabled=month>=now}
+$('#mprev').onclick=()=>shiftMonth(-1);$('#mnext').onclick=()=>shiftMonth(1);
 
 /* ---------- overview events ---------- */
 $('#today').onclick=()=>{month=todayStr().slice(0,7);renderOverview()};
@@ -2855,6 +2885,9 @@ $('#hhbtn').onclick=()=>{location.hash='#household'};
 /* household page */
 const inUse=a=>txs.some(t=>t.account===a||t.from===a||t.to===a)||cats.some(c=>c.account===a)||!!snaps[a];
 let rmArm=null,rmT=0;
+function renderAcctSetup(){
+  $('#hhaccts').innerHTML=ACCTS.map(a=>`<div class="hrow"><div class="t"><b>${esc(a)}</b>${a===SAVE?'<span class="tag">Savings</span>':''}${inUse(a)?'':'<small class="mutep" style="display:block;font-size:13px">Not used yet</small>'}</div>${readOnly?'':`${a!==SAVE?`<button class="ghost" type="button" data-sv="${esc(a)}">Set as savings</button>`:''}${!inUse(a)&&ACCTS.length>1?`<button class="x" type="button" data-rma="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}`}</div>`).join('');
+}
 function renderHousehold(){
   if(curView!=='household'||!hh)return;
   const nm=$('#hhname');if(document.activeElement!==nm)nm.value=hh.name||'';nm.disabled=readOnly;
@@ -2865,7 +2898,7 @@ function renderHousehold(){
     const ini=(m.email?m.email:n==='You'?(names[me]||'Y'):n)[0].toUpperCase();
     return `<div class="hrow"><span class="av">${esc(ini)}</span><div class="t"><b>${esc(n)}</b><small class="mutep" style="display:block;font-size:13px">${esc(m.role||'Member')}${m.status==='invited'?' · invite sent':''}</small></div>${!readOnly&&m.id!==me&&ms.length>1?`<button class="ghost" type="button" data-rm="${k}">${rmArm===k?'Tap to confirm':'Remove'}</button>`:''}</div>`}).join('');
   $('#hhinv').hidden=readOnly;$('#hhacct').hidden=readOnly;
-  $('#hhaccts').innerHTML=ACCTS.map(a=>`<div class="hrow"><div class="t"><b>${esc(a)}</b>${a===SAVE?'<span class="tag">Savings</span>':''}${inUse(a)?'':'<small class="mutep" style="display:block;font-size:13px">Not used yet</small>'}</div>${readOnly?'':`${a!==SAVE?`<button class="ghost" type="button" data-sv="${esc(a)}">Set as savings</button>`:''}${!inUse(a)&&ACCTS.length>1?`<button class="x" type="button" data-rma="${esc(a)}" aria-label="Remove ${esc(a)}">×</button>`:''}`}</div>`).join('');
+  renderAcctSetup();
   const mon=new Date().toLocaleDateString('en-GB',{month:'short',year:'numeric'}),prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return d.toLocaleDateString('en-GB',{month:'short',year:'numeric'})})();
   $('#hhsheet').innerHTML=(hh.folder?`<div class="dest" style="margin-top:10px"><span style="color:var(--teal)">${SHEETI}</span><div><b>${esc(hh.sheet||'Fisk sheet')}</b><span>${esc(hh.folder)}</span></div></div>`:`<p class="mutep" style="margin:6px 0 0;font-size:14px">Not linked to a Google Sheet yet. That comes once you connect your Google account.</p>`)+(GS&&store&&store.url?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ghost" type="button" id="hhopen">Open in Google Sheets</button><button class="ghost" type="button" id="hhsync">Sync now</button><button class="ghost" type="button" id="hhleave">${leaveArm?'Tap to confirm':'Unlink this phone'}</button></div>`:'')+
     `<p class="mutep" style="margin:16px 0 0;font-size:14px">You can add entries, budgets and accounts in the sheet too.</p>
@@ -3578,7 +3611,7 @@ $('#ruyes').onclick=async()=>{
 };
 /* ---------- swipes: pages left and right, sheets down to close ---------- */
 (function(){
-  const MAIN=['overview','accounts','budgets','history','insights'],sc=$('#screen');if(!sc)return;
+  const MAIN=['overview','accounts','history','insights'],sc=$('#screen');if(!sc)return;
   sc.style.touchAction='pan-y';
   let on=false,ax=null,sx=0,sy=0,dx=0,lx=0,lt=0,vx=0,sec=null,ind=null,tabs=[],w=400,raf=0,i0=0,base=0,off=0;
   const skip=el=>el.closest&&(el.closest('.fmenu,input[type=range],[data-noswipe]')||(el===document.activeElement&&el.matches('input,textarea')));
