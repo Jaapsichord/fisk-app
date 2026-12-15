@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=65</script>
+<script>window.FISK_VERSION=66</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -852,6 +852,12 @@ ul{list-style:none;margin:0;padding:0}
   </form>
 </div>
 <div class="sbg" id="bsbg" hidden></div>
+<div class="rsbg" id="rubg" hidden></div>
+<div class="rsdlg" id="rudlg" role="alertdialog" aria-modal="true" aria-labelledby="rutitle" aria-describedby="rubody" hidden>
+  <h2 id="rutitle">Undo this payment?</h2>
+  <p id="rubody" style="margin:6px 0 0"></p>
+  <div class="rsbtns"><button class="ghost" type="button" id="runo">Keep it</button><button class="go" type="button" id="ruyes" style="margin:0">Sure</button></div>
+</div>
 <div class="rsbg" id="bkbg" hidden></div>
 <div class="rsdlg" id="bkdlg" role="dialog" aria-modal="true" aria-labelledby="bktitle" hidden>
   <div class="h" style="margin:0"><h2 id="bktitle" style="margin:0">Connect your bank</h2><button class="x" type="button" id="bkx" aria-label="Close">×</button></div>
@@ -3489,16 +3495,53 @@ $('#reghint').onclick=()=>{const st=$('#reghint').closest('.step');st.scrollTo({
 $('#reglist').addEventListener('click',async e=>{
   const ed=e.target.closest('[data-regedit]');
   if(ed&&!e.target.closest('[data-reg]')){if(readOnly)return;const u=regItems[+ed.dataset.regedit];if(u)regFormOpen(true,u.manual?u:{...u,id:null},false);return}
-  const b=e.target.closest('[data-reg]');if(!b||b.classList.contains('done'))return;const u=regItems[+b.dataset.reg];if(!u||u.paid)return;
+  const b=e.target.closest('[data-reg]');if(!b)return;const u=regItems[+b.dataset.reg];if(!u)return;
+  if(b.classList.contains('done')||u.paid){if(!readOnly)askUndoReg(b,u);return}
   b.classList.add('done','flash');b.setAttribute('aria-pressed','true');const sm=b.querySelector('small'),was=sm.textContent;sm.textContent='Logged just now';
   const t=regTx(u);
   try{
     await addTx(t);
     let bl=null,prev;if(u.manual&&u.id){bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){prev=bl.lastDue;bl.lastDue=ymd(u.due);savePlans()}}
+    regJust[b.dataset.reg]={at:t.at,desc:t.desc,bl,prev};
     toast(`Logged ${fmt(u.pence)} · ${u.name}`,async()=>{const x=txs.find(z=>z.at===t.at&&z.desc===t.desc);if(x)await delTx(x.id);if(bl){bl.lastDue=prev;savePlans()}try{renderRegulars()}catch(e){}});
   }catch(err){fail(err);b.classList.remove('done');b.setAttribute('aria-pressed','false');sm.textContent=was}
 });
 
+/* ---------- undo a regular payment tapped by mistake ---------- */
+const regJust={};let ruPending=null;
+function findRegTx(u){
+  const j=regJust[regItems.indexOf(u)];if(j){const x=txs.find(t=>t.at===j.at&&t.desc===j.desc);if(x)return x}
+  const f=FQ[u.freq]||FQ.monthly,h=f.days?Math.ceil(f.days/2):f.months*16;
+  const occ=u.paid?(()=>{const n=new Date(),o=billOcc(u,new Date(n.getFullYear(),n.getMonth(),n.getDate()));return o.o1||o.o2})():u.due;
+  const lo=ymd(new Date(occ.getFullYear(),occ.getMonth(),occ.getDate()-h));
+  const keys=[u.name,u.party].filter(Boolean).map(pkey);
+  const ok=t=>String(t.date)>=lo&&(u.kind==='move'?t.kind==='transfer'&&(u.auto?t.pot&&t.to===u.to:keys.includes(pkey(t.desc||''))):(u.kind==='in'?t.kind==='in':isOut(t))&&(keys.includes(pkey(t.desc||''))||keys.includes(pkey(partyOf(t)||''))));
+  return txs.filter(ok).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0))[0]||null;
+}
+function askUndoReg(b,u){
+  const t=findRegTx(u);
+  if(!t){toast('Couldn’t find the entry for '+u.name+'. Delete it from the entries list instead.');return}
+  ruPending={b,u,t};
+  $('#rutitle').textContent='Undo '+u.name+'?';
+  $('#rubody').textContent=`This removes the ${fmt(t.pence)} entry logged on ${pymd(t.date).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}, and it shows as due again.`;
+  dlgOpen('ru');
+}
+$('#runo').onclick=()=>{ruPending=null;dlgClose('ru')};$('#rubg').onclick=$('#runo').onclick;
+$('#ruyes').onclick=async()=>{
+  const p=ruPending;ruPending=null;dlgClose('ru');if(!p)return;const {b,u,t}=p;
+  try{
+    await delTx(t.id);
+    const j=regJust[b.dataset.reg];delete regJust[b.dataset.reg];
+    if(u.manual&&u.id){const bl=(plans.bills||[]).find(x=>x.id===u.id);if(bl){
+      if(j&&j.bl===bl)bl.lastDue=j.prev;
+      else if(bl.lastDue){const d=pymd(t.date<=bl.lastDue?t.date:bl.lastDue);d.setDate(d.getDate()-Math.ceil(((FQ[bl.freq]||FQ.monthly).days||30)/2));bl.lastDue=ymd(d)}
+      if(bl.dd)bl.lastDue=ymd(u.paid?(billOcc(bl,new Date()).o1||u.due):u.due);
+      savePlans()}}
+    b.classList.remove('done','flash');b.setAttribute('aria-pressed','false');
+    try{renderRegulars()}catch(e){}
+    toast(`Undone · ${u.name}`);
+  }catch(err){fail(err)}
+};
 /* ---------- swipes: pages left and right, sheets down to close ---------- */
 (function(){
   const MAIN=['overview','accounts','budgets','history','insights'],sc=$('#screen');if(!sc)return;
