@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=75</script>
+<script>window.FISK_VERSION=77</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -446,6 +446,14 @@ ul{list-style:none;margin:0;padding:0}
 .pfig div{background:var(--field);border-radius:16px;padding:12px 14px;display:grid}.pfig span{font-size:12px;color:var(--mute)}.pfig b{font-size:18px;font-weight:600}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pmenuw{position:relative}
+.splitb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-bottom:12px;border:1.5px dashed var(--teal);border-radius:14px;background:none;color:var(--teal);font:inherit;font-weight:600;cursor:pointer}
+.splitb[aria-pressed=true]{border-style:solid;background:color-mix(in srgb,var(--teal) 12%,transparent)}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 7.5em 36px;gap:8px;align-items:center;margin-bottom:8px}
+.srow select{min-width:0}.srow .money{background:var(--field);border:1px solid var(--rule);border-radius:12px;padding:0 10px;min-height:48px}
+.srow .money input{border:0;background:none;padding:0;min-height:46px;width:100%;min-width:0;font:inherit;font-weight:600;outline:none;box-shadow:none}
+.srow .money:focus-within{border-color:var(--teal);box-shadow:0 0 0 2px color-mix(in srgb,var(--teal) 25%,transparent)}
+.srem{display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px;font-size:15px}.srem b.bad{color:var(--claret)}.srem b.ok{color:var(--teal)}
+.sadd{border:0;background:none;color:var(--teal);font:inherit;font-weight:600;padding:8px 0;cursor:pointer}
 .pmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;min-width:200px;background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;display:grid}
 .pmenu[hidden]{display:none}
 .pmenu button{border:0;background:none;color:var(--ink);font:inherit;font-weight:600;text-align:left;padding:13px 14px;border-radius:11px;cursor:pointer}
@@ -875,7 +883,7 @@ ul{list-style:none;margin:0;padding:0}
       <label class="fl" id="partyl"><span id="partyt">Paid to</span><input id="party" maxlength="60" placeholder="e.g. Tesco" list="parties" autocomplete="off"></label>
       <datalist id="parties"></datalist>
     </div>
-    <div class="step" data-step="budget" hidden><input id="catq" type="search" placeholder="Find a budget" aria-label="Find a budget"><div class="opts" id="catlist"></div><select id="cat" hidden></select></div>
+    <div class="step" data-step="budget" hidden><button type="button" class="splitb" id="splitbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v-6M12 14 6 6M12 14l6-8M4 6h4M16 6h4"/></svg><span>Split between budgets</span></button><div id="pickone"><input id="catq" type="search" placeholder="Find a budget" aria-label="Find a budget"><div class="opts" id="catlist"></div></div><div id="splitbox" hidden></div><select id="cat" hidden></select></div>
     <div class="step" data-step="acct" hidden><div class="opts" id="acctlist"></div><select id="acct" hidden></select><p class="warn" id="mism" hidden></p></div>
     <div class="step" data-step="to" hidden><div class="opts" id="tolist"></div><select id="to" hidden></select></div>
     <div class="step" data-step="review" hidden><div class="sum" id="sum"></div><label class="fl" style="margin-top:14px">Date<input id="date" type="date"></label></div>
@@ -1747,6 +1755,12 @@ $('#add').addEventListener('submit',async e=>{
     t={date,desc,pence,kind,from:$('#acct').value,to:$('#to').value,by:me,at:Date.now()};
   }else{t={date,desc,pence,kind,cat:kind==='in'?'income':$('#cat').value,account:$('#acct').value,by:me,at:Date.now()};const pt=$('#party').value.trim().slice(0,60);if(pt)t.party=pt}
   const btn=$('#addbtn');btn.disabled=true;
+  if(kind==='out'&&splitOn&&splitRows.length>1){
+    const sid='s'+Date.now().toString(36),parts=splitRows.map((r,i)=>({...t,desc:`${desc} (${catName(r.cat)})`,pence:r.p,cat:r.cat,split:sid,at:t.at+i}));
+    try{for(const x of parts)await addTx(x);closeSheet();if(t.date.slice(0,7)!==month){month=t.date.slice(0,7);renderOverview()}
+      toast(`Added ${fmt(pence)} · ${desc}, split ${parts.length} ways`)}catch(err){fail(err)}finally{btn.disabled=false}
+    return;
+  }
   try{await addTx(t);closeSheet();
     if(t.date.slice(0,7)!==month){month=t.date.slice(0,7);renderOverview()}
     toast(`Added ${fmt(pence)} · ${desc}`)}catch(err){fail(err)}finally{btn.disabled=false}
@@ -1758,7 +1772,7 @@ let sIdx=0,sTimer=0;
 const sheet=$('#sheet'),sbg=$('#sbg');
 function openSheet(){
   clearTimeout(sTimer);
-  ['amt','desc','party','catq'].forEach(id=>{$('#'+id).value=''});
+  ['amt','desc','party','catq'].forEach(id=>{$('#'+id).value=''});splitOn=false;splitRows=[];try{renderSplit()}catch(e){}
   $('#date').value=todayStr();
   document.querySelector('input[name=kind][value=out]').checked=true;$('#cat').selectedIndex=-1;$('#acct').value='Joint Spending Account';syncKind();
   sIdx=0;sheet.hidden=sbg.hidden=false;showStep(0);try{regFormOpen(false);renderRegulars()}catch(e){console.warn(e)}
@@ -1777,7 +1791,7 @@ function showStep(i,dir){
   $('#sback').hidden=i===0;
   $('#sdots').innerHTML=i===0?'':flow.slice(1).map((_,j)=>`<i class="${j<i?'on':''}"></i>`).join('');
   $('#sfoot').hidden=i===0;$('#snext').hidden=st==='review';$('#addbtn').hidden=st!=='review';
-  if(st==='budget')renderCatList();
+  if(st==='budget'){renderCatList();renderSplit()}
   if(st==='acct')renderAcctList();
   if(st==='to')renderToList();
   if(st==='review')renderSum();
@@ -1791,7 +1805,8 @@ function sNext(){
     if(k==='transfer')$('#desc').value='Moved between accounts';
     else{toast(k==='in'?'Say what it was':'Say what it was for');$('#desc').focus();return}
   }
-  if(st==='budget'&&!$('#cat').value){toast('Pick a budget');return}
+  if(st==='budget'&&splitOn&&!splitCheck())return;
+  if(st==='budget'&&!splitOn&&!$('#cat').value){toast('Pick a budget');return}
   if(st==='to'&&$('#to').value===$('#acct').value){toast('Pick a different account');return}
   if(sIdx<FLOW[k].length-1)showStep(sIdx+1,1);
 }
@@ -1799,6 +1814,44 @@ function pickKind(k){
   document.querySelector(`input[name=kind][value=${k}]`).checked=true;syncKind();
   if(k==='transfer'&&$('#to').value===$('#acct').value)$('#to').value=ACCTS.find(a=>a!==$('#acct').value);
   showStep(1,1);
+}
+/* ---------- split one payment across several budgets ---------- */
+let splitOn=false,splitRows=[];
+function splitTotal(){return splitRows.reduce((a,r)=>a+(r.p>0?r.p:0),0)}
+function renderSplit(){
+  const total=toP($('#amt').value)||0,box=$('#splitbox');
+  $('#splitbtn').setAttribute('aria-pressed',splitOn);$('#splitbtn span').textContent=splitOn?'Use one budget':'Split between budgets';
+  $('#pickone').hidden=splitOn;box.hidden=!splitOn;if(!splitOn)return;
+  const opts=sel=>'<option value="">Choose a budget</option>'+cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('');
+  const rem=total-splitTotal();
+  box.innerHTML=splitRows.map((r,i)=>`<div class="srow"><select data-si="${i}" aria-label="Budget ${i+1}">${opts(r.cat)}</select><label class="money"><span>£</span><input data-sa="${i}" inputmode="decimal" placeholder="0.00" value="${r.p>0?(r.p/100).toFixed(2):''}" aria-label="Amount ${i+1}"></label>${splitRows.length>2?`<button class="x" type="button" data-sx="${i}" aria-label="Remove">×</button>`:'<span></span>'}</div>`).join('')
+    +`<button type="button" class="sadd" id="sadd">+ Add another budget</button><div class="srem"><span>${rem===0?'All of '+fmt(total)+' split':rem>0?'Still to split':'Split too much by'}</span><b class="num ${rem===0?'ok':'bad'}" id="sremv">${rem===0?'✓':fmt(Math.abs(rem))}</b></div>`;
+}
+function splitRem(){const total=toP($('#amt').value)||0,rem=total-splitTotal(),el=$('#sremv');if(!el)return;el.textContent=rem===0?'✓':fmt(Math.abs(rem));el.className='num '+(rem===0?'ok':'bad');el.previousElementSibling.textContent=rem===0?'All of '+fmt(total)+' split':rem>0?'Still to split':'Split too much by'}
+$('#splitbtn').onclick=()=>{
+  splitOn=!splitOn;
+  if(splitOn&&!splitRows.length){const total=toP($('#amt').value)||0,first=$('#cat').value;splitRows=[{cat:first,p:first?total:0},{cat:'',p:first?0:0}];}
+  renderSplit();
+};
+$('#splitbox').addEventListener('change',e=>{const s2=e.target.closest('[data-si]');if(s2){splitRows[+s2.dataset.si].cat=s2.value;if(+s2.dataset.si===0){$('#cat').value=s2.value;syncAcct()}}});
+$('#splitbox').addEventListener('input',e=>{const a=e.target.closest('[data-sa]');if(!a)return;const v=toP(a.value);splitRows[+a.dataset.sa].p=isFinite(v)?v:0;
+  // keep the last row topped up with whatever is left, until it is typed into by hand
+  const last=splitRows.length-1,total=toP($('#amt').value)||0;
+  if(+a.dataset.sa!==last&&!splitRows[last].touched){const rest=total-splitRows.slice(0,last).reduce((x,r)=>x+(r.p>0?r.p:0),0);splitRows[last].p=Math.max(0,rest);const li=$('#splitbox').querySelector(`[data-sa="${last}"]`);if(li)li.value=rest>0?(rest/100).toFixed(2):''}
+  else if(+a.dataset.sa===last)splitRows[last].touched=true;
+  splitRem()});
+$('#splitbox').addEventListener('click',e=>{
+  if(e.target.closest('#sadd')){splitRows.push({cat:'',p:Math.max(0,(toP($('#amt').value)||0)-splitTotal())});renderSplit();return}
+  const x=e.target.closest('[data-sx]');if(x){splitRows.splice(+x.dataset.sx,1);renderSplit()}
+});
+function splitCheck(){
+  const total=toP($('#amt').value)||0,rows=splitRows.filter(r=>r.cat||r.p>0);
+  if(rows.length<2){toast('Add at least two budgets');return false}
+  if(rows.some(r=>!r.cat)){toast('Choose a budget for each part');return false}
+  if(rows.some(r=>!(r.p>0))){toast('Give each part an amount');return false}
+  if(new Set(rows.map(r=>r.cat)).size<rows.length){toast('Each budget only once');return false}
+  const rem=total-splitTotal();if(rem!==0){toast(rem>0?`${fmt(rem)} still to split`:`Split adds up to ${fmt(-rem)} too much`);return false}
+  splitRows=rows;$('#cat').value=rows[0].cat;return true;
 }
 function renderCatList(){
   const ql=$('#catq').value.trim().toLowerCase(),now=todayStr().slice(0,7),st=stats(now),cur=$('#cat').value;
@@ -1819,7 +1872,7 @@ function renderSum(){
   const k=kindNow(),p=toP($('#amt').value),party=$('#party').value.trim();
   const rows=[['Amount',fmt(p),'lead'],[k==='out'?'Spent on':k==='in'?'Came in':'Note',$('#desc').value.trim()]];
   if(k!=='transfer'&&party)rows.push([k==='in'?'From':'Paid to',party]);
-  if(k==='out')rows.push(['Budget',catName($('#cat').value)]);
+  if(k==='out'){if(splitOn)splitRows.forEach((r,i)=>rows.push([i?'':'Split',catName(r.cat)+' '+fmt(r.p)]));else rows.push(['Budget',catName($('#cat').value)])}
   if(k==='transfer')rows.push(['From',$('#acct').value],['To',$('#to').value]);
   else rows.push([k==='in'?'Into':'Paid from',$('#acct').value]);
   $('#sum').innerHTML=rows.map(([l,v,c])=>`<div class="${c||''}"><span>${esc(l)}</span><b class="num">${esc(v)}</b></div>`).join('')+($('#mism').hidden?'':`<p class="warn">${esc($('#mism').textContent)}</p>`);
