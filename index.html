@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fisk</title>
-<script>window.FISK_VERSION=62</script>
+<script>window.FISK_VERSION=63</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2f7d5b" data-orig="#eaf0eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f7d5b" data-orig="#111713" media="(prefers-color-scheme: dark)">
@@ -170,6 +170,15 @@ html,body{height:100%;overflow:hidden}
 .bkbank img{width:34px;height:34px;object-fit:contain;border-radius:8px;background:#fff}
 .bkacc{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--rule)}.bkacc:first-child{border-top:0}
 .bkacc b{font-weight:600}.bkacc small{color:var(--mute);font-size:13px}
+.alloc{margin-top:20px;padding-top:18px;border-top:1px solid var(--rule)}
+.alloc h3{margin:0 0 2px;font-size:17px}.alloc .asub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.abar{display:flex;height:22px;border-radius:12px;overflow:hidden;background:var(--track);gap:2px}
+.abar i{display:block;min-width:3px;transition:flex-grow .5s}
+.c-bud{background:var(--teal)}.c-pot{background:#c9a227}.c-bill{background:#8a6bbf}.c-left{background:color-mix(in srgb,var(--teal) 22%,var(--track))}.c-over{background:var(--claret)}
+.arows{display:grid;gap:8px;margin-top:14px}
+.arows>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.arows .dot{width:12px;height:12px;border-radius:4px}.arows b{font-weight:600}.arows small{color:var(--mute);font-weight:500;margin-left:6px}
+.arows .tot{border-top:1px solid var(--rule);padding-top:10px;margin-top:2px;font-weight:700}.arows .tot.neg b,.arows .tot.neg span{color:var(--claret)}
 .bkgrp{border:1px solid var(--rule);border-radius:16px;padding:4px 14px;margin-top:10px}
 .bkhead{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
 .bkhead small{display:block;color:var(--mute);font-size:13px}.bkacts{display:flex;gap:14px}.bkhead .warnt{color:var(--claret)}
@@ -351,15 +360,22 @@ ul{list-style:none;margin:0;padding:0}
 .delb:hover{background:var(--field)}
 </style>
 <section data-view="budgets" hidden>
-<div class="band top"><div class="wrap card">
-  <h1 style="font-size:clamp(30px,5cqi,42px)">Budgets</h1>
+<div class="band top" id="insec"><div class="wrap card">
+  <h1 style="font-size:clamp(30px,5cqi,42px)">Your plan</h1>
+  <h2 style="margin-top:6px">Regular payments in</h2>
+  <div id="rinlist"></div>
+  <button class="addb" id="addin" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add pay or other money in</button>
+  <div id="alloc"></div>
+</div></div>
+<div class="band"><div class="wrap card">
+  <h2>Budgets</h2>
   <input id="bq" type="search" placeholder="Find a budget" aria-label="Find a budget">
   <div id="blist"></div>
   <button class="addb" id="addb" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a budget</button>
 </div></div>
 <div class="band" id="regsec"><div class="wrap card">
-  <h2>Regular payments &amp; moves</h2>
-  <p class="mutep" style="margin:6px 0 0">Bills, pay and regular moves.</p>
+  <h2>Regular payments out &amp; moves</h2>
+  <p class="mutep" style="margin:6px 0 0">Bills and money you move between accounts.</p>
   <div id="rlist"></div>
   <button class="addb" id="addr" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a regular payment or move</button>
 </div></div>
@@ -1299,16 +1315,35 @@ function renderOverview(){
 function renderRegs(){
   const box=$('#rlist');if(!box)return;
   const ups=upcoming().filter(u=>u.manual||u.auto),chev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  const grp=[['out','Going out'],['in','Coming in'],['move','Moves']];
-  box.innerHTML=grp.map(([k,lab])=>{const xs=ups.filter(u=>(u.kind||'out')===k);if(!xs.length)return '';
+  const rowsFor=(grp,emptyMsg)=>grp.map(([k,lab])=>{const xs=ups.filter(u=>(u.kind||'out')===k);if(!xs.length)return '';
     return `<div class="regsec" style="margin-top:14px">${lab}</div>`+xs.map(u=>{
       const nx=u.due.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
       const where=k==='move'?(SHORT[u.from]||u.from)+' → '+(SHORT[u.to]||u.to):[u.party?(k==='in'?'from ':'to ')+u.party:'',SHORT[u.account]||u.account||''].filter(Boolean).join(' · ');
       const sub=[FQ[u.freq]?FQ[u.freq].label:'Monthly',nx,where].filter(Boolean).map(esc).join(' · ')+(u.short?` · <span style="color:var(--claret)">short ${esc(fmt(u.short))}</span>`:'');
-      return `<button type="button" class="bcard" ${u.auto?`data-auto="${esc(u.to)}"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}${u.dd?`<span class="tag">${u.kind==='move'?'Standing order':u.kind==='in'?'Paid automatically':'Direct debit'}</span>`:''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')
-    ||'<p class="mutep" style="margin-top:12px">Nothing yet. Add your bills, your pay and any money you move each month.</p>';
-  $('#addr').hidden=readOnly;
+      return `<button type="button" class="bcard" ${u.auto?`data-auto="${esc(u.to)}"`:`data-rid="${esc(u.id)}"`} ${readOnly?'disabled':''}><span><span class="bn">${esc(u.name)}</span><span class="bs"><span>${sub}</span>${u.auto?'<span class="tag">Automatic</span>':''}${u.dd?`<span class="tag">${u.kind==='move'?'Standing order':u.kind==='in'?'Paid automatically':'Direct debit'}</span>`:''}</span></span><span class="ba"><b class="num"${k==='in'?' style="color:var(--teal)"':''}>${k==='in'?'+':''}${fmt(u.pence)}</b></span>${readOnly?'<span></span>':chev}</button>`}).join('')}).join('')||emptyMsg;
+  box.innerHTML=rowsFor([['out','Going out'],['move','Moves']],'<p class="mutep" style="margin-top:12px">Nothing yet. Add your bills and any money you move each month.</p>');
+  $('#rinlist').innerHTML=rowsFor([['in','']],'<p class="mutep" style="margin-top:6px">Add your salary and anything else that comes in regularly. Fisk uses it to show how much is left to plan.</p>').replace('<div class="regsec" style="margin-top:14px"></div>','');
+  $('#addr').hidden=$('#addin').hidden=readOnly;
+  renderAlloc();
 }
+function renderAlloc(){
+  const box=$('#alloc');if(!box)return;
+  const ins=(plans.bills||[]).filter(b=>b.kind==='in'),income=ins.reduce((a,b)=>a+perMonth(b),0);
+  const budgets=cats.filter(c=>!c.roll).reduce((a,c)=>a+(c.limit||0),0),pots=cats.filter(c=>c.roll).reduce((a,c)=>a+(c.limit||0),0);
+  const bills=(plans.bills||[]).filter(b=>(b.kind||'out')==='out'&&!cats.some(c=>c.id===b.cat)).reduce((a,b)=>a+perMonth(b),0);
+  const used=budgets+pots+bills,left=income-used;
+  if(!income&&!used){box.innerHTML='';return}
+  const tot=Math.max(income,used,1),seg=(v,c)=>v>0?`<i class="${c}" style="flex-grow:${(v/tot*1000).toFixed(0)}"></i>`:'';
+  const pc=v=>income>0?Math.round(v/income*100)+'%':'';
+  const row=(c,l,v)=>v>0?`<div><span class="dot ${c}"></span><span>${l}<small>${pc(v)}</small></span><b class="num">${fmt(v)}</b></div>`:'';
+  box.innerHTML=`<div class="alloc"><h3>Where your money goes</h3><p class="asub">Each month, from ${fmt(income)} coming in</p>
+    <div class="abar" role="img" aria-label="Budgets ${fmt(budgets)}, pots ${fmt(pots)}, bills ${fmt(bills)}, ${left>=0?'left '+fmt(left):'over by '+fmt(-left)}">${seg(budgets,'c-bud')}${seg(pots,'c-pot')}${seg(bills,'c-bill')}${left>0?seg(left,'c-left'):seg(-left,'c-over')}</div>
+    <div class="arows">${row('c-bud','Budgets',budgets)}${row('c-pot','Pots',pots)}${row('c-bill','Bills outside budgets',bills)}
+    <div class="tot${left<0?' neg':''}"><span class="dot ${left<0?'c-over':'c-left'}"></span><span>${left<0?'Over-planned by':'Left to plan'}</span><b class="num">${fmt(Math.abs(left))}</b></div></div>
+    ${!income?'<p class="pswarn" style="color:var(--mute)">Add your pay above to see how much is left.</p>':left<0?'<p class="pswarn">You’ve planned more than comes in. Trim a budget or pot to balance it.</p>':''}</div>`;
+}
+$('#addin').onclick=()=>{openSheet();regFormOpen(true,{kind:'in'},true)};
+$('#rinlist').addEventListener('click',e=>{const b=e.target.closest('.bcard');if(!b||readOnly)return;const u=upcoming().find(x=>x.id===b.dataset.rid);if(u){openSheet();regFormOpen(true,u,true)}});
 $('#rlist').addEventListener('click',e=>{
   const b=e.target.closest('.bcard');if(!b||readOnly)return;
   if(b.dataset.auto){openPotFrom(b.dataset.auto);return}
